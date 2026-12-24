@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="theme-color" content="#15171d"/>
+<title>Shift — Live Studio</title>
+<link rel="stylesheet" href="./style.css"/>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="./"><span class="logo">S</span><span>shift<span class="branddot">.</span><small> LIVE STUDIO</small></span></a><div class="top-status"><span class="dot" id="liveDot"></span><span id="globalStatus">Studio offline</span></div><button class="button secondary" id="outputBtn" disabled>Open output ↗</button></header>
+<main>
+<div class="intro"><div><p class="eyebrow">LIVE TRANSFORMATION</p><h1>Your studio, in real time.</h1><p>Transform your camera feed and optionally apply live voice effects.</p></div><button class="button primary" id="startBtn">Start camera <span>→</span></button></div>
+<div class="workspace">
+<section class="stage">
+<div class="stage-head"><div><h2>Live preview</h2><span class="muted" id="trackingStatus">Camera off</span></div><div class="tabs" aria-label="Preview mode"><button class="active" id="effectTab">Transformed</button><button id="originalTab">Original</button></div></div>
+<div class="preview" id="preview"><video id="camera" playsinline muted autoplay></video><canvas id="transformed" width="640" height="480"></canvas><div class="watermark" id="watermark">AI-ALTERED VIDEO</div><div class="empty" id="empty"><div class="camera-icon">◉</div><h3>You're off camera</h3><p>Start your camera to preview a live transformation.</p></div><div class="preview-tag" id="previewTag">CAMERA OFF</div></div>
+<div class="stage-foot"><span><span class="mini-dot"></span> Local video processing</span><span id="fps">— FPS</span><span id="dimensions">— × —</span></div>
+<div class="notice"><div class="notice-icon">↗</div><div><strong>Connect to Telegram</strong><p>Open the clean output window and use a compatible virtual camera. The AI-altered video label stays visible.</p></div><button class="button secondary small" id="helpBtn">Setup</button></div>
+</section>
+<aside class="controls">
+<section class="panel"><div class="panel-title"><h2>Face transformation</h2><button class="plain" id="reset">Reset</button></div><p class="muted">Adjust your own appearance, not someone else's identity.</p>
+<div class="presets" aria-label="Face presets">
+<button class="preset active" data-preset="natural"><span class="preset-symbol">◐</span><strong>Natural</strong><small>Balanced</small></button>
+<button class="preset" data-preset="defined"><span class="preset-symbol">◇</span><strong>Defined</strong><small>Sharper lines</small></button>
+<button class="preset" data-preset="soft"><span class="preset-symbol">◎</span><strong>Soft</strong><small>Rounder features</small></button>
+</div>
+<div class="sliders" id="sliders">
+<label>Face width <output id="widthVal">0</output><input id="width" type="range" min="-100" max="100" value="0"/></label>
+<label>Jaw shape <output id="jawVal">0</output><input id="jaw" type="range" min="-100" max="100" value="0"/></label>
+<label>Eye size <output id="eyesVal">0</output><input id="eyes" type="range" min="-100" max="100" value="0"/></label>
+<label>Skin tone warmth <output id="warmVal">0</output><input id="warm" type="range" min="-100" max="100" value="0"/></label>
+</div></section>
+<section class="panel"><div class="panel-title"><h2>Voice effects</h2><span class="pill" id="micStatus">MIC OFF</span></div><p class="muted">Live pitch and tone changes. No voice cloning.</p>
+<label class="field">Voice style<select id="voiceStyle"><option value="natural">Natural</option><option value="deep">Deeper</option><option value="bright">Brighter</option><option value="radio">Radio</option></select></label>
+<label class="field">Audio output<select id="audioOut"><option value="">Default output</option></select></label>
+<button class="button secondary full" id="enableMic">Enable microphone</button>
+<label class="switchline"><input type="checkbox" id="monitor" disabled/> <span>Send processed audio to output</span></label><p class="hint">Use headphones or a virtual audio device to prevent feedback.</p>
+</section>
+</aside></div>
+<footer><span>Shift Studio · Local prototype</span><span>Only use effects with informed consent.</span></footer>
+</main>
+<dialog id="setup"><div class="dialog-header"><h2>Connect your output</h2><button class="plain" id="closeSetup">Close ✕</button></div><ol><li>Allow the camera and start the preview.</li><li>Open the output window. It shows the transformed video and disclosure.</li><li>In OBS Studio, add that window as a Window Capture source. Start OBS Virtual Camera.</li><li>Check if Telegram Desktop offers OBS Virtual Camera in its camera settings. Test with a consenting participant.</li><li>For voice effects, install a compatible virtual audio device (such as BlackHole), select it as this studio's audio output, then select it as the call's microphone.</li></ol><p class="hint">Virtual device compatibility depends on your macOS, browser, and Telegram version. OBS and BlackHole are separate installations.</p></dialog>
+<audio id="audioMonitor" autoplay></audio>
+<script type="module" src="./app.js"></script>
+</body></html>
