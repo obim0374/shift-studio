@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shift · Video studio</title><link rel="stylesheet" href="./style.css">
+<style>
+main{max-width:1190px}.topbar a:last-child{margin-left:auto;color:var(--acid)}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px}
+fieldset{border:0;margin:0;padding:0;min-width:0}textarea,input[type=file]{display:block;width:100%;background:#111317;border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:12px}
+textarea{resize:vertical;font-size:16px;line-height:1.5}.field{font-size:14px}
+.screen{display:grid;place-items:center;background:#0d0e12;border-radius:12px;overflow:hidden;min-height:300px}
+.screen>*{display:block;width:100%;max-height:63vh;object-fit:contain}
+[hidden]{display:none!important}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:15px}
+.actions .button{font-size:14px;padding:12px;text-decoration:none}progress{width:100%;accent-color:var(--acid)}
+#notice{line-height:1.5;color:var(--sub);font-size:14px}#referenceImage{max-height:70px;max-width:100%}
+@media(max-width:790px){.editor{grid-template-columns:1fr}.topbar{font-size:13px}}
+</style></head><body>
+<header class="topbar"><a class="brand" href="./video.html"><span class="logo">S</span>shift<span class="branddot">.</span></a><a href="./">Live studio ↗</a></header>
+<main><div class="intro"><div><p class="eyebrow">VIDEO STUDIO</p><h1>Script to video</h1></div></div>
+<div class="editor"><section class="panel"><fieldset id="settings">
+<label class="field">Script<textarea id="script" rows="6" maxlength="4000" placeholder="Write or paste your narration here…"></textarea></label>
+<label class="field">English narration<select id="voice">
+<option value="us-m">USA · Male</option><option value="us-f">USA · Female</option>
+<option value="ua-m">Ukrainian accent · Male</option><option value="ua-f">Ukrainian accent · Female</option>
+</select></label>
+<p class="hint">Generate the English script with Sound in ChatGPT, then import the matching take below. Each voice keeps its own file until you close or reload this page.</p>
+<label class="field" id="audioField">Narration file<input type="file" accept="audio/*" id="audioFile"></label><p id="take" class="hint"></p>
+<label class="field">Presenter<select id="presenter"><option value="nova">Nova</option><option value="sol">Sol</option><option value="portrait">My authorized portrait</option></select></label>
+<div id="photoControls" hidden>
+<label class="switchline"><input id="referenceConsent" type="checkbox">I have permission to animate and share this portrait.</label>
+<input type="file" id="referenceFile" accept="image/png,image/webp,image/jpeg" disabled>
+<div id="referencePreview" hidden><img id="referenceImage" alt="Portrait"><span id="referenceName"></span> <small id="referenceDimensions"></small><button class="plain" id="referenceRemove">Remove</button></div>
+<span class="pill" id="referenceBadge">No photo</span> <button class="plain" id="referenceCheck" disabled>Check face</button><p class="hint" id="referenceStatus" role="status"></p></div>
+<label class="field">Format<select id="format"><option value="vertical">Vertical · 9:16</option><option value="wide">Landscape · 16:9</option></select></label>
+<label class="switchline"><input type="checkbox" id="subs" checked>Include estimated captions</label>
+</fieldset><div class="actions"><button class="button secondary" id="previewBtn">Preview</button><button class="button primary" id="exportBtn">Generate video</button><button class="button secondary" id="cancel" hidden>Cancel</button></div>
+<p id="notice" role="status">Choose a presenter and narration. No camera needed.</p><progress hidden id="progress" max="1"></progress></section>
+<section class="panel"><div class="screen"><canvas id="screen" width="720" height="1280"></canvas><video id="result" controls playsinline hidden></video></div>
+<div class="actions"><a id="download" class="button primary" hidden>Download video</a></div></section>
+</div></main><script type="module" src="./video.js"></script></body></html>

@@ -63,3 +63,8 @@ Animated portrait supports a limited forward/back lean effect based on visible f
 
 ## Private multi-angle reference capture
 Open **My digital twin · Capture views** and start the camera. Sit alone in even light. Follow the mirrored preview for front, left and right views. Once the angle is in range for 350 ms, click to save the displayed frame. Select a thumbnail to retake it. The app uses nose position relative to the cheeks as an approximate direction cue. It does not verify identity or consent. The frames include the visible room and stay in this tab until cleared, camera stop or page exit. They are for review only. No reconstruction or training runs in this step.
+
+## Script to video
+Open /video.html. Paste your English script, select the matching voice slot and import a Sound recording made in ChatGPT. The four slots organize American or Ukrainian-accented English takes by male or female voice. Changing slots selects a different recording. The site does not synthesize or convert voices. Reloading clears the imported takes.
+
+Choose Nova, Sol or a portrait you have permission to animate. Preview or record a labeled video in real time with the tab visible. Captions use relative text lengths and mouth movement uses audio volume, so the timing is approximate. Export uses the browser's supported MediaRecorder format, usually WebM. Test a short take first. The entire recording is held in memory.
