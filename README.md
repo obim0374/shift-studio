@@ -22,3 +22,12 @@ A local macOS-friendly prototype. It applies adjustable geometric effects to you
 - Actual webcam, microphone, OBS and Telegram interoperability must be tested on your Mac.
 
 Only use the studio with informed consent; let call participants know when their conversation is AI-altered.
+
+## Development branch: reference images
+The reference-image milestone adds an explicit permission checkbox, a local portrait preview, format/size/dimension checks, and an optional MediaPipe single-face check. It does not animate the selected image or substitute it into the video feed. The photo is not sent to the server or stored between sessions.
+
+Use a synthetic portrait, your own likeness, or a portrait with explicit permission. Open the studio and tick the permission checkbox, select a JPG/PNG/WebP image, then click Check face. Remove clears the image. The face-check model must load successfully before this step can report a detectable face.
+
+To run the validation unit tests: `node --test tests/reference-validation.test.mjs`.
+
+The image check identifies facial geometry; it does not verify identity or whether a person has consented.

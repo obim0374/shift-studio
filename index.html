@@ -19,6 +19,22 @@
 <div class="notice"><div class="notice-icon">↗</div><div><strong>Connect to Telegram</strong><p>Open the clean output window and use a compatible virtual camera. The AI-altered video label stays visible.</p></div><button class="button secondary small" id="helpBtn">Setup</button></div>
 </section>
 <aside class="controls">
+<section class="panel reference-panel" aria-labelledby="referenceTitle">
+  <div class="panel-title"><h2 id="referenceTitle">Reference image</h2><span class="pill" id="referenceBadge">NOT SELECTED</span></div>
+  <p class="muted">Use your own likeness, a synthetic identity, or a likeness you have explicit permission to use.</p>
+  <label class="switchline reference-consent"><input id="referenceConsent" type="checkbox"/><span>I have permission to use this reference.</span></label>
+  <label class="reference-select" id="referenceSelect" for="referenceFile">
+    <span class="reference-icon" aria-hidden="true">＋</span><strong>Select an image</strong><small>JPG, PNG or WebP · up to 8 MB</small>
+    <input id="referenceFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled/>
+  </label>
+  <div id="referencePreview" class="reference-preview" hidden>
+    <img id="referenceImage" alt="Selected reference preview"/>
+    <div><strong id="referenceName"></strong><span class="muted" id="referenceDimensions"></span></div>
+    <button type="button" class="plain" id="referenceRemove">Remove</button>
+  </div>
+  <button class="button secondary full" id="referenceCheck" type="button" disabled>Check face</button>
+  <p class="hint" id="referenceStatus" role="status" aria-live="polite">Confirm permission to get started. The image stays in this browser session.</p>
+</section>
 <section class="panel"><div class="panel-title"><h2>Face transformation</h2><button class="plain" id="reset">Reset</button></div><p class="muted">Adjust your own appearance, not someone else's identity.</p>
 <div class="presets" aria-label="Face presets">
 <button class="preset active" data-preset="natural"><span class="preset-symbol">◐</span><strong>Natural</strong><small>Balanced</small></button>
@@ -43,4 +59,5 @@
 <dialog id="setup"><div class="dialog-header"><h2>Connect your output</h2><button class="plain" id="closeSetup">Close ✕</button></div><ol><li>Allow the camera and start the preview.</li><li>Open the output window. It shows the transformed video and disclosure.</li><li>In OBS Studio, add that window as a Window Capture source. Start OBS Virtual Camera.</li><li>Check if Telegram Desktop offers OBS Virtual Camera in its camera settings. Test with a consenting participant.</li><li>For voice effects, install a compatible virtual audio device (such as BlackHole), select it as this studio's audio output, then select it as the call's microphone.</li></ol><p class="hint">Virtual device compatibility depends on your macOS, browser, and Telegram version. OBS and BlackHole are separate installations.</p></dialog>
 <audio id="audioMonitor" autoplay></audio>
 <script type="module" src="./app.js"></script>
+<script type="module" src="./reference-image.js"></script>
 </body></html>
