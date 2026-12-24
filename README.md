@@ -1,0 +1,24 @@
+# Shift Studio — Live facial transformation
+A local macOS-friendly prototype. It applies adjustable geometric effects to your own face using MediaPipe landmarks and WebGL, and optional pitch/tone effects to a live microphone. It is not a photorealistic identity replacement or voice clone.
+
+## Start
+1. Install Node.js (18+), if not already installed.
+2. Open Terminal in this folder and run `node server.mjs`.
+3. Open http://127.0.0.1:8765 in Google Chrome.
+4. Click Start camera and allow permission. Internet access is needed the first time to load the model and its WebAssembly runtime from the public MediaPipe CDN. No webcam frames are uploaded by this application.
+5. Select a preset or adjust sliders after face tracking becomes active.
+
+## Telegram test
+- Install OBS Studio and confirm OBS Virtual Camera is supported on your macOS version.
+- Click Open output and allow the popup. Keep the studio and output window open. Add the output window to OBS using window capture and start the virtual camera. The output has a permanent AI-altered label.
+- Select that camera in Telegram Desktop, if offered. Start with a consenting test call; compatibility varies.
+- For audio, enable microphone, choose a voice style and route the output to a compatible virtual audio device (e.g. BlackHole) if your browser allows selection. Then select that device as Telegram's microphone. Use headphones to prevent feedback. Never route the monitoring back into the physical microphone.
+- The audio controls do not clone a person's voice. The mic is silent until you enable processed output.
+
+## Limitations
+- Requires a compatible browser, graphics acceleration, access to the public model assets and appropriate camera/mic permissions.
+- The face warp is a creative visual effect; lighting and pose affect tracking. No target-face upload or impersonation mode.
+- No companion app, device driver, Telegram login, hosting, recording, or cloud inference is included. Virtual devices must be installed separately.
+- Actual webcam, microphone, OBS and Telegram interoperability must be tested on your Mac.
+
+Only use the studio with informed consent; let call participants know when their conversation is AI-altered.
