@@ -30,3 +30,8 @@
 @media(max-width:620px){.tabs button{padding:5px 7px}}
 
 .center-pose{margin-top:8px}
+
+.look-file-status{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.look-file-status .hint{overflow-wrap:anywhere;min-width:0}
+.look-panel input[type=file]{width:100%;max-width:100%;color:var(--sub);font-size:12px;background:#111317;border:1px solid #3a414b;border-radius:7px;padding:8px}
+.look-panel input[type=file]::file-selector-button{margin-right:10px;border:0;background:#30343d;color:var(--text);border-radius:4px;padding:6px 9px;cursor:pointer}

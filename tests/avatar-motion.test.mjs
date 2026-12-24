@@ -64,9 +64,9 @@ test('pitch smoothing is responsive while still honoring zero and full blends',(
 test('motion smoothing moves steadily toward the new expression',()=>{
  const next={...neutralMotion(),tracked:true,mouth:1};
  let a=smoothMotion(neutralMotion(),next,.5);
- assert.equal(a.mouth,.5);assert.equal(a.tracked,true);
+ assert.equal(a.mouth,.75);assert.equal(a.tracked,true);
  a=smoothMotion(a,next,.5);
- assert.equal(a.mouth,.75);
+ assert.equal(a.mouth,.9375);
 });
 test('both synthetic characters render an embedded disclosure',()=>{
  const text=[];
@@ -93,8 +93,26 @@ test('a nod lowers the drawn head and shifts face features compared with looking
  };
  const down=renderTransforms(.5), up=renderTransforms(-.5), straight=renderTransforms(0);
  // After positioning the canvas and torso, translate the head, then face.
- assert.ok(down.translates[3][1]>straight.translates[3][1]);
- assert.ok(up.translates[3][1]<straight.translates[3][1]);
+ assert.ok(down.translates.at(-3)[1]>straight.translates.at(-3)[1]);
+ assert.ok(up.translates.at(-3)[1]<straight.translates.at(-3)[1]);
  assert.ok(down.translates.at(-1)[1]>up.translates.at(-1)[1]);
- assert.ok(down.scales[1][1]<straight.scales[1][1]);
+ assert.ok(down.scales.at(-1)[1]<straight.scales.at(-1)[1]);
+});
+
+test('jaw motion, lip closure, rounding and independent smile corners are distinct',()=>{
+ const m=motionFromFace(sample(),[
+   {categoryName:'jawOpen',score:.9},
+   {categoryName:'mouthClose',score:.95},
+   {categoryName:'mouthFunnel',score:.8},
+   {categoryName:'mouthStretchLeft',score:.4},
+   {categoryName:'mouthSmileRight',score:.7},
+   {categoryName:'mouthSmileLeft',score:.1},
+   {categoryName:'jawLeft',score:.5}
+ ]);
+ assert.equal(m.jaw,.9);
+ assert.ok(m.mouth<.15);
+ assert.equal(m.pucker,.8);
+ assert.equal(m.stretch,.4);
+ assert.equal(m.smileL,.7);assert.equal(m.smileR,.1);
+ assert.equal(m.jawX,.5);
 });

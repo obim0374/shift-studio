@@ -2,7 +2,7 @@
 // The renderer receives motion only; it does not receive a reference photograph.
 const clamp = (v, min, max) => Math.max(min, Math.min(max, Number.isFinite(v) ? v : 0));
 export const neutralMotion = () => ({
-  tracked:false, x:0, y:0, roll:0, yaw:0, pitch:0, mouth:0, smile:0, blinkL:0, blinkR:0, brow:0
+  tracked:false, x:0, y:0, roll:0, yaw:0, pitch:0, mouth:0, jaw:0, pucker:0, stretch:0, upperLip:0, lowerLip:0, jawX:0, smile:0, smileL:0, smileR:0, frownL:0, frownR:0, blinkL:0, blinkR:0, brow:0
 });
 
 const score = (categories, names, fallback = 0) => {
@@ -39,6 +39,10 @@ export function motionFromFace(landmarks, categories = [], aspect = 4 / 3, neutr
   const mouthFallback = clamp(dist(p(13),p(14),aspect) / Math.max(.015,dist(p(61),p(291),aspect))*2.0,0,1);
   const blink = (upper, lower, inner, outer) => clamp(1 - dist(p(upper),p(lower),aspect) / Math.max(.008,dist(p(inner),p(outer),aspect)) / .28,0,1);
   const pitch = measurePitch(landmarks, aspect);
+  const jaw=score(categories,['jawOpen'],mouthFallback);
+  const close=score(categories,['mouthClose']);
+  const upperLip=score(categories,['mouthUpperUpLeft','mouthUpperUpRight']);
+  const lowerLip=score(categories,['mouthLowerDownLeft','mouthLowerDownRight']);
   return {
     tracked:true,
     x:clamp((.5-cx)*2,-.65,.65),  // mirror the camera
@@ -46,7 +50,16 @@ export function motionFromFace(landmarks, categories = [], aspect = 4 / 3, neutr
     roll:clamp(-Math.atan2(eyeR.y-eyeL.y,(eyeR.x-eyeL.x)*aspect),-.55,.55),
     yaw:clamp(-(p(1).x-cx)/width*3,-.8,.8),
     pitch:pitch === null ? 0 : clamp((pitch - (Number.isFinite(neutralPitch) ? neutralPitch : pitch))*1.25,-.85,.85),
-    mouth:score(categories,['jawOpen'],mouthFallback),
+    mouth:clamp(jaw*(1-close*.95)+upperLip*.10+lowerLip*.15,0,1),
+    jaw,
+    pucker:Math.max(score(categories,['mouthPucker']),score(categories,['mouthFunnel'])),
+    stretch:score(categories,['mouthStretchLeft','mouthStretchRight']),
+    upperLip, lowerLip,
+    jawX:clamp(score(categories,['jawLeft'])-score(categories,['jawRight']),-1,1),
+    smileL:score(categories,['mouthSmileRight']),
+    smileR:score(categories,['mouthSmileLeft']),
+    frownL:score(categories,['mouthFrownRight']),
+    frownR:score(categories,['mouthFrownLeft']),
     smile:score(categories,['mouthSmileLeft','mouthSmileRight']),
     blinkL:score(categories,['eyeBlinkLeft'],blink(386,374,362,263)),
     blinkR:score(categories,['eyeBlinkRight'],blink(159,145,33,133)),
@@ -60,7 +73,7 @@ export function smoothMotion(previous, next, amount = .45) {
     if (k === 'tracked') out[k] = Boolean(next.tracked);
     else {
       // Respond more quickly to a nod without removing smoothing.
-      const b = k === 'pitch' ? 1 - (1 - blend)**2 : blend;
+      const b = ['pitch','mouth','jaw','pucker','stretch','upperLip','lowerLip','jawX','smileL','smileR','frownL','frownR','blinkL','blinkR'].includes(k) ? 1 - (1 - blend)**2 : blend;
       out[k] = (previous[k] || 0) * (1 - b) + (next[k] || 0) * b;
     }
   }

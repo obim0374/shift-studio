@@ -42,7 +42,20 @@
   <button class="button primary avatar-activate" type="button" id="activateAvatar">Use live avatar <span>→</span></button>
   <button class="button secondary full center-pose" type="button" id="centerPose" disabled>Center head pose</button>
   <p class="hint" id="poseStatus" role="status" aria-live="polite">Look straight ahead once tracking starts, then center your head pose.</p>
+  <label class="switchline"><input type="checkbox" id="bodyTracking"/> <span>Enable upper-body tracking</span></label>
+  <p class="hint" id="bodyStatus" role="status" aria-live="polite">Upper-body tracking is off.</p>
+  <button class="button secondary full center-pose" type="button" id="centerBody" disabled>Center shoulders</button>
   <p class="hint">This mode is animated from facial geometry, not the uploaded reference image.</p>
+</section>
+<section class="panel look-panel" aria-labelledby="lookTitle">
+  <div class="panel-title"><h2 id="lookTitle">Avatar appearance</h2></div>
+  <label class="field">Clothing<select id="outfitChoice"><option value="hoodie">Hoodie</option><option value="tee">T-shirt</option><option value="jacket">Jacket</option></select></label>
+  <label class="field">Fabric texture (optional)<input type="file" id="fabricFile" accept="image/jpeg,image/png,image/webp"/></label>
+  <div class="look-file-status"><span class="hint" id="fabricStatus" role="status">No image selected.</span><button type="button" id="fabricRemove" class="plain" disabled>Remove</button></div>
+  <label class="field">Background<select id="backgroundChoice"><option value="studio">Original studio</option><option value="slate">Slate studio</option><option value="warm">Warm studio</option><option value="night">Night studio</option><option value="photo">My photo</option></select></label>
+  <label class="field">Background photo (optional)<input type="file" id="backgroundFile" accept="image/jpeg,image/png,image/webp"/></label>
+  <div class="look-file-status"><span class="hint" id="backgroundStatus" role="status">No image selected.</span><button type="button" id="backgroundRemove" class="plain" disabled>Remove</button></div>
+  <p class="hint">Use an image of fabric for clothing and a landscape or room photo for the background. Images stay in this session. JPG, PNG or WebP · up to 8 MB.</p>
 </section>
 <section class="panel"><div class="panel-title"><h2>Face transformation</h2><button class="plain" id="reset">Reset</button></div><p class="muted">Adjust your own appearance, not someone else's identity.</p>
 <div class="presets" aria-label="Face presets">

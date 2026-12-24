@@ -1,11 +1,13 @@
 import {measurePitch, motionFromFace, neutralMotion, smoothMotion} from './avatar-motion.mjs';
 import {drawAvatar} from './avatar-engine.js';
+import {measureShoulders,bodyFromShoulders,neutralBody,smoothBody} from './body-motion.mjs';
+import {loadLookImage} from './avatar-look.mjs';
 const $=id=>document.getElementById(id);
 const camera=$('camera'), canvas=$('transformed'), preview=$('preview');
 const avatarCanvas=$('avatarCanvas'), avatarCtx=avatarCanvas.getContext('2d');
 const fields=['width','jaw','eyes','warm'];
 const presets={natural:[0,0,0,0],defined:[-20,-32,8,-5],soft:[18,22,15,14]};
-const state={stream:null,detector:null,loading:false,face:null,raf:0,lastFrame:-1,lastDetection:0,frames:0,lastFPS:0,output:null,outputStream:null,mic:null,voice:null,voiceBusy:false,view:'effect',motion:neutralMotion(),neutralPitch:null,lastPitch:null,avatar:'nova',outputCanvas:null};
+const state={stream:null,detector:null,loading:false,face:null,raf:0,lastFrame:-1,lastDetection:0,frames:0,lastFPS:0,output:null,outputStream:null,mic:null,voice:null,voiceBusy:false,view:'effect',motion:neutralMotion(),neutralPitch:null,lastPitch:null,avatar:'nova',look:{outfit:'hoodie',background:'studio',fabricImage:null,backgroundImage:null},body:neutralBody(),bodyEnabled:false,bodyDetector:null,bodyLoading:false,bodyBaseline:null,bodyLast:null,lastBodyDetection:0,outputCanvas:null};
 let gl, program, tex, uniforms={};
 function status(text,live=false){$('globalStatus').textContent=text;$('liveDot').classList.toggle('live',live);}
 function tracking(text){$('trackingStatus').textContent=text;}
@@ -15,7 +17,12 @@ document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>s
 fields.forEach(k=>$(k).addEventListener('input',()=>{$(k+'Val').value=$(k).value;document.querySelectorAll('.preset').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});}));
 $('reset').onclick=()=>setPreset('natural');
 $('helpBtn').onclick=()=>$('setup').showModal();$('closeSetup').onclick=()=>$('setup').close();
+function renderAvatar(){
+ drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar,state.look,state.body);
+}
+function refreshAvatar(){if(state.stream&&state.view==='avatar')renderAvatar();}
 function setView(view){
+ if(state.view==='avatar'&&view!=='avatar')resetBody();
  state.view=view;preview.classList.toggle('original',view==='original');preview.classList.toggle('avatar',view==='avatar');
  const tabs={original:'originalTab',effect:'effectTab',avatar:'avatarTab'};
  for(const [name,id] of Object.entries(tabs)){
@@ -23,14 +30,79 @@ function setView(view){
  }
  $('avatarBadge').textContent=view==='avatar'?'SELECTED':'DEMO';
  $('avatarBadge').classList.toggle('ready',view==='avatar');
- if(state.stream&&view==='avatar')drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar);
+ if(state.stream&&view==='avatar'){renderAvatar();if(state.bodyEnabled)loadBodyDetector();}
  refreshOutputStream();
 }
 $('originalTab').onclick=()=>setView('original');
 $('effectTab').onclick=()=>setView('effect');
 $('avatarTab').onclick=$('activateAvatar').onclick=()=>setView('avatar');
-$('avatarChoice').onchange=()=>{state.avatar=$('avatarChoice').value;if(state.stream&&state.view==='avatar')drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar)};
+$('avatarChoice').onchange=()=>{state.avatar=$('avatarChoice').value;if(state.stream&&state.view==='avatar')renderAvatar()};
 
+$('outfitChoice').onchange=()=>{state.look.outfit=$('outfitChoice').value;refreshAvatar();};
+$('backgroundChoice').onchange=()=>{state.look.background=$('backgroundChoice').value;if(state.look.background==='photo'&&!state.look.backgroundImage)$('backgroundStatus').textContent='Choose a background photo.';refreshAvatar();};
+function bindLookFile(inputId,removeId,statusId,key){
+ const input=$(inputId),remove=$(removeId),status=$(statusId);
+ let version=0;
+ input.onchange=async()=>{
+  const file=input.files?.[0];if(!file)return;
+  const id=++version;status.textContent='Loading image…';
+  try{
+   const bitmap=await loadLookImage(file);
+   if(id!==version){bitmap.close();return;}
+   state.look[key]?.close();state.look[key]=bitmap;
+   if(key==='backgroundImage'){state.look.background='photo';$('backgroundChoice').value='photo';}
+   remove.disabled=false;status.textContent=file.name+' · local image';refreshAvatar();
+  }catch(e){if(id===version){status.textContent=e.message||'Could not open image.';input.value='';}}
+ };
+ remove.onclick=()=>{
+  ++version;state.look[key]?.close();state.look[key]=null;input.value='';remove.disabled=true;
+  if(key==='backgroundImage'&&state.look.background==='photo'){state.look.background='studio';$('backgroundChoice').value='studio';}
+  status.textContent='No image selected.';refreshAvatar();
+ };
+}
+bindLookFile('fabricFile','fabricRemove','fabricStatus','fabricImage');
+bindLookFile('backgroundFile','backgroundRemove','backgroundStatus','backgroundImage');
+function setBodyStatus(message){if($('bodyStatus').textContent!==message)$('bodyStatus').textContent=message;}
+function resetBody(){
+ state.body=neutralBody();state.bodyBaseline=null;state.bodyLast=null;state.lastBodyDetection=0;$('centerBody').disabled=true;
+ setBodyStatus(state.bodyEnabled?'Start the camera in Avatar mode to track shoulders.':'Upper-body tracking is off.');
+}
+$('bodyTracking').onchange=()=>{
+ state.bodyEnabled=$('bodyTracking').checked;resetBody();
+ if(state.bodyEnabled&&state.stream&&state.view==='avatar')loadBodyDetector();
+ refreshAvatar();
+};
+$('centerBody').onclick=()=>{
+ if(state.bodyLast){state.bodyBaseline={...state.bodyLast};setBodyStatus('Shoulders centered. Lean or tilt gently.');}
+};
+async function loadBodyDetector(){
+ if(!state.bodyEnabled||!state.stream||state.view!=='avatar')return;
+ if(state.bodyDetector){setBodyStatus('Looking for both shoulders…');return;}
+ if(state.bodyLoading)return;
+ state.bodyLoading=true;setBodyStatus('Loading body tracking model…');
+ try{
+   const root='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+   const {PoseLandmarker,FilesetResolver}=await import(root+'/vision_bundle.mjs');
+   const files=await FilesetResolver.forVisionTasks(root+'/wasm');
+   const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5,outputSegmentationMasks:false};
+   try{state.bodyDetector=await PoseLandmarker.createFromOptions(files,options);}
+   catch{options.baseOptions.delegate='CPU';state.bodyDetector=await PoseLandmarker.createFromOptions(files,options);}
+   if(state.bodyEnabled&&state.stream)setBodyStatus('Looking for both shoulders…');
+ }catch(e){console.warn('Body tracking unavailable',e);if(state.bodyEnabled&&state.stream)setBodyStatus('Body model unavailable. Toggle tracking off and on to retry.');}
+ finally{state.bodyLoading=false;}
+}
+function detectBody(now){
+ if(!state.bodyEnabled||!state.bodyDetector||state.view!=='avatar'||now-state.lastBodyDetection<125)return;
+ state.lastBodyDetection=now;
+ try {
+  const result=state.bodyDetector.detectForVideo(camera,now);
+  const pose=measureShoulders(result.landmarks?.[0],canvas.width/canvas.height);
+  state.bodyLast=pose;$('centerBody').disabled=!pose;
+  if(pose&&!state.bodyBaseline)state.bodyBaseline={...pose};
+  state.body=smoothBody(state.body,bodyFromShoulders(pose,state.bodyBaseline));
+  setBodyStatus(pose?'Upper-body tracking active.':'Show both shoulders to the camera.');
+ }catch(e){console.warn('Body tracking interrupted',e);state.body=neutralBody();state.bodyLast=null;$('centerBody').disabled=true;state.bodyDetector?.close();state.bodyDetector=null;setBodyStatus('Body tracking interrupted. Toggle tracking off and on to retry.');}
+}
 function updatePitchControl(pitch){
  state.lastPitch=pitch;
  $('centerPose').disabled=pitch===null;
@@ -90,7 +162,7 @@ async function loadDetector(){
  finally{state.loading=false;}
 }
 function detect(now){
- if(!state.detector||now-state.lastDetection<65)return;
+ if(!state.detector||now-state.lastDetection<42)return;
  state.lastDetection=now;
  try{const result=state.detector.detectForVideo(camera,now);const marks=result.faceLandmarks?.[0];
  if(!marks){state.face=null;updatePitchControl(null);state.motion=smoothMotion(state.motion,neutralMotion());tracking('Looking for your face…');return;}
@@ -117,8 +189,9 @@ function render(now){
  if(camera.readyState>=2&&camera.currentTime!==state.lastFrame){
   state.lastFrame=camera.currentTime;
   detect(now);
+  detectBody(now);
   if(state.view==='avatar'){
-    drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar);
+    renderAvatar();
   }else{
     gl.viewport(0,0,canvas.width,canvas.height);gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,camera);
@@ -144,11 +217,12 @@ async function startCamera(){
   state.lastFrame=-1;state.lastDetection=0;state.lastFPS=performance.now();state.frames=0;
   state.raf=requestAnimationFrame(render);
   if(state.detector)tracking('Looking for your face…');else loadDetector();
+  if(state.bodyEnabled&&state.view==='avatar')loadBodyDetector();
  }catch(e){stopCamera();tracking(e.message||'Camera permission denied');status('Camera unavailable');}
  finally{$('startBtn').disabled=false;}
 }
 function stopCamera(){
- cancelAnimationFrame(state.raf);state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;camera.srcObject=null;state.face=null;state.motion=neutralMotion();resetPitch();
+ cancelAnimationFrame(state.raf);state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;camera.srcObject=null;state.face=null;state.motion=neutralMotion();resetPitch();resetBody();
  state.outputStream?.getTracks().forEach(t=>t.stop());state.outputStream=null;state.outputCanvas=null;if(state.output&&!state.output.closed)state.output.close();state.output=null;
  preview.classList.remove('running');preview.style.aspectRatio='4/3';$('previewTag').textContent='CAMERA OFF';$('startBtn').innerHTML='Start camera <span>→</span>';$('outputBtn').disabled=true;$('fps').textContent='— FPS';$('dimensions').textContent='— × —';status('Studio offline');tracking('Camera off');
 }
@@ -203,5 +277,5 @@ $('audioOut').onchange=async()=>{try{if(typeof monitor.setSinkId!=='function')th
 $('monitor').onchange=async()=>{monitor.muted=!$('monitor').checked;if($('monitor').checked){try{await monitor.play()}catch(e){$('monitor').checked=false;monitor.muted=true;$('micStatus').textContent='OUTPUT BLOCKED';}}else monitor.pause();};
 navigator.mediaDevices?.addEventListener?.('devicechange',()=>refreshOutputs().catch(()=>{}));
 navigator.mediaDevices?.enumerateDevices&&refreshOutputs().catch(()=>{});
-window.addEventListener('beforeunload',()=>{stopCamera();stopMic()});
+window.addEventListener('beforeunload',()=>{stopCamera();stopMic();state.look.fabricImage?.close();state.look.backgroundImage?.close();state.bodyDetector?.close();});
 setPreset('natural');

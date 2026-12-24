@@ -40,3 +40,13 @@ The character's video frames include a baked-in synthetic-avatar disclosure, and
 For improved nodding, look straight toward the camera and click **Center head pose** after tracking starts. The browser estimates relative vertical head rotation from the depth of the tracked forehead and chin, then applies a stylized 2D tilt to the avatar. Recenter if the resting pose is offset. It updates automatically for either character and retains the disclosure. Extreme angles and different lighting may still affect accuracy.
 
 Run all tests with `node --test tests/*.test.mjs`. Browser webcam and actual virtual-camera compatibility must still be tested.
+
+## Avatar expression, upper-body and appearance milestone
+
+- Face animation now separates jaw opening, lip closure, rounding, stretching, upper/lower lip movement, jaw shift and individual smile/frown corners. The synthetic face renderer moves the lower jaw and draws different lip shapes during speech; it does not reproduce a reference person's appearance.
+- In Avatar mode, enable **Upper-body tracking** to load an additional local MediaPipe pose model. Position the camera so both shoulders are visible, then click **Center shoulders** while sitting straight. Shoulder lean, tilt and relative spread drive the torso independently of the face. This is upper-body tracking, not arm, hand or full-body animation.
+- In **Avatar appearance**, choose a hoodie, T-shirt or jacket. An optional fabric swatch is cropped onto the clothing; this is not AI garment transfer or virtual try-on.
+- Choose a background preset or upload a room/landscape photo. Fabric and background images are decoded locally, limited to JPG/PNG/WebP under 8 MB and 4096 pixels per side, and never retained across browser sessions.
+- The extra model may reduce frame rate; turn upper-body tracking off if the camera lags. Models require internet access to load; the camera processing and image compositing run in the browser. The live avatar's permanent synthetic label is retained.
+
+These are stylized two-dimensional effects driven by facial and shoulder geometry; the webcam test is necessary to judge responsiveness on actual hardware. No photorealistic face replacement, voice clone or real-person impersonation is supported.
