@@ -1,3 +1,4 @@
+import {setupCapture} from './capture.mjs';
 import {measurePitch, motionFromFace, neutralMotion, smoothMotion} from './avatar-motion.mjs';
 import {getPortrait} from './reference-image.js';
 import {preparePortrait,portraitLean} from './portrait.mjs';
@@ -6,6 +7,8 @@ import {gestureArms,measureShoulders,bodyFromShoulders,neutralBody,smoothBody} f
 import {loadLookImage} from './avatar-look.mjs';
 const $=id=>document.getElementById(id);
 const camera=$('camera'), canvas=$('transformed'), preview=$('preview');
+const capture=setupCapture(camera,$('capturePanel'));
+window.addEventListener('pagehide',capture.clear);
 const avatarCanvas=$('avatarCanvas'), avatarCtx=avatarCanvas.getContext('2d');
 const fields=['width','jaw','eyes','warm'];
 const presets={natural:[0,0,0,0],defined:[-20,-32,8,-5],soft:[18,22,15,14]};
@@ -244,6 +247,7 @@ function detect(now){
  if(!state.detector||now-state.lastDetection<42)return;
  state.lastDetection=now;
  try{const result=state.detector.detectForVideo(camera,now);const marks=result.faceLandmarks?.[0];
+ capture.frame(marks,now);
  if(!marks){lean*=.7;state.face=null;updatePitchControl(null);state.motion=smoothMotion(state.motion,neutralMotion());tracking('Looking for your face…');return;}
  const aspect=canvas.width/canvas.height;
  const pitch=measurePitch(marks,aspect);
@@ -264,7 +268,7 @@ function detect(now){
  const eye=(a,b)=>[(marks[a].x+marks[b].x)/2,1-(marks[a].y+marks[b].y)/2];
  const current=[(minX+maxX)/2,(minY+maxY)/2,(maxX-minX)/2,(maxY-minY)/2,...eye(33,133),...eye(362,263)];
  state.face=state.face?current.map((x,i)=>state.face[i]*.55+x*.45):current;tracking('Face tracking active');
- }catch(e){console.warn(e);state.face=null;state.motion=neutralMotion();updatePitchControl(null);tracking('Face tracking interrupted');}
+ }catch(e){capture.frame(null,now);console.warn(e);state.face=null;state.motion=neutralMotion();updatePitchControl(null);tracking('Face tracking interrupted');}
 }
 function render(now){
  if(!state.stream)return;
@@ -292,6 +296,8 @@ async function startCamera(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Open this studio on localhost in a supported browser.');
   setupGL();
   state.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false});
+  const activeStream=state.stream;
+  activeStream.getVideoTracks()[0]?.addEventListener('ended',()=>{if(state.stream===activeStream)stopCamera();},{once:true});
   camera.srcObject=state.stream;await camera.play();canvas.width=camera.videoWidth;canvas.height=camera.videoHeight;avatarCanvas.width=canvas.width;avatarCanvas.height=canvas.height;state.motion=neutralMotion();resetPitch();
   $('dimensions').textContent=canvas.width+' × '+canvas.height;
   preview.classList.add('running');preview.style.aspectRatio=canvas.width+'/'+canvas.height;
@@ -304,6 +310,7 @@ async function startCamera(){
  finally{$('startBtn').disabled=false;}
 }
 function stopCamera(){
+ capture.clear();
  cancelAnimationFrame(state.raf);state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;camera.srcObject=null;state.face=null;state.motion=neutralMotion();resetPitch();resetBody();
  state.outputStream?.getTracks().forEach(t=>t.stop());state.outputStream=null;state.outputCanvas=null;if(state.output&&!state.output.closed)state.output.close();state.output=null;
  preview.classList.remove('running');preview.style.aspectRatio='4/3';$('previewTag').textContent='CAMERA OFF';$('startBtn').innerHTML='Start camera <span>→</span>';$('outputBtn').disabled=true;$('fps').textContent='— FPS';$('dimensions').textContent='— × —';status('Studio offline');tracking('Camera off');

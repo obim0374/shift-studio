@@ -13,7 +13,7 @@ test('server serves all avatar modules and rejects unknown paths',async t=>{
     await handle({url},{writeHead(s,h){status=s;headers=h;},end(b){data=b;}});
     return {status,headers,data};
   };
-  for(const file of ['index.html','app.js','avatar-engine.js','avatar-motion.mjs','body-motion.mjs','avatar-look.mjs','portrait.mjs','style.css']){
+  for(const file of ['index.html','app.js','avatar-engine.js','avatar-motion.mjs','body-motion.mjs','avatar-look.mjs','portrait.mjs','capture.mjs','style.css']){
     const r=await request('/'+file);
     assert.equal(r.status,200,file);
     assert.ok(r.data.length>0);

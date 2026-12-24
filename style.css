@@ -35,3 +35,9 @@
 .look-file-status .hint{overflow-wrap:anywhere;min-width:0}
 .look-panel input[type=file]{width:100%;max-width:100%;color:var(--sub);font-size:12px;background:#111317;border:1px solid #3a414b;border-radius:7px;padding:8px}
 .look-panel input[type=file]::file-selector-button{margin-right:10px;border:0;background:#30343d;color:var(--text);border-radius:4px;padding:6px 9px;cursor:pointer}
+.twin summary{cursor:pointer;font-weight:700;font-size:15px}.twin summary span{float:right}
+.twin canvas{width:100%;aspect-ratio:4/3;object-fit:contain;background:#101216;border-radius:8px;display:block}
+.twin [hidden]{display:none!important}.twin #takeView{justify-content:center}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:14px 0 6px}
+.shots button{background:#22262d;border:1px solid #353b45;border-radius:9px;color:var(--text);padding:4px;font-size:11px}
+.shots button[aria-pressed=true]{border-color:var(--acid);opacity:1}.shots span{display:block;padding:6px 0}

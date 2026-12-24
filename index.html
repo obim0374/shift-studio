@@ -19,6 +19,20 @@
 <div class="notice"><div class="notice-icon">↗</div><div><strong>Connect to Telegram</strong><p>Open the clean output window and use a compatible virtual camera. The AI-altered video label stays visible.</p></div><button class="button secondary small" id="helpBtn">Setup</button></div>
 </section>
 <aside class="controls">
+<details class="panel twin" id="capturePanel">
+ <summary>My digital twin · Capture views <span class="pill" id="viewCount">0 / 3</span></summary>
+ <p class="muted">Capture your own face in even light. Each click saves one mirrored camera frame in this tab. Stopping the camera clears all views.</p>
+ <canvas id="captureLive" aria-label="Mirrored camera preview" width="1" height="1"></canvas>
+ <p class="muted" id="captureHint" role="status"></p>
+ <button type="button" class="button primary full" id="takeView" disabled>Capture front</button>
+ <div class="shots">
+  <button type="button" data-shot disabled><canvas></canvas><span>Front</span></button>
+  <button type="button" data-shot disabled><canvas></canvas><span>Left</span></button>
+  <button type="button" data-shot disabled><canvas></canvas><span>Right</span></button>
+ </div>
+ <button type="button" class="plain" id="clearViews" disabled>Clear all views</button>
+ <p class="hint">For private review only. These photos stay separate from the call output.</p>
+</details>
 <section class="panel reference-panel" aria-labelledby="referenceTitle">
   <div class="panel-title"><h2 id="referenceTitle">Reference image</h2><span class="pill" id="referenceBadge">NOT SELECTED</span></div>
   <p class="muted">Use your own likeness, a synthetic identity, or a likeness you have explicit permission to use.</p>
