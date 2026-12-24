@@ -17,6 +17,14 @@ const status = $('referenceStatus');
 let objectURL = null;
 let selected = null;
 let revision = 0;
+let checkedFace = null;
+export function getPortrait(){
+ return consent.checked && checkedFace ? {image,marks:checkedFace} : null;
+}
+function releasePortrait(){
+ checkedFace=null;
+ if(typeof window.dispatchEvent==='function')window.dispatchEvent(new Event('portraitclear'));
+}
 let detectorPromise = null;
 
 function report(label, message, kind = '') {
@@ -27,6 +35,7 @@ function report(label, message, kind = '') {
 
 function clearReference() {
   revision++;
+  releasePortrait();
   if (objectURL) URL.revokeObjectURL(objectURL);
   objectURL = null;
   selected = null;
@@ -113,6 +122,7 @@ check.addEventListener('click', async () => {
   if (!selected || !consent.checked) return;
   const ticket = revision;
   check.disabled = true;
+  releasePortrait();
   check.textContent = 'Checking…';
   report('LOADING MODEL', 'Loading the face-detection model. Internet is required for model assets.');
 
@@ -127,8 +137,10 @@ check.addEventListener('click', async () => {
       return;
     }
     // This checkpoint confirms detectable facial geometry, not identity or consent.
+    checkedFace=faces[0];
+    window.dispatchEvent(new Event('portraitready'));
     report('FACE DETECTED', 'One face detected (' + faces[0].length
-      + ' landmarks). This reference is ready for the next development stage.', 'ready');
+      + ' landmarks). Choose Animate portrait to use it in the Avatar preview.', 'ready');
   } catch (error) {
     if (ticket !== revision) return;
     console.warn('Reference model could not run:', error);

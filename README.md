@@ -17,14 +17,14 @@ A local macOS-friendly prototype. It applies adjustable geometric effects to you
 
 ## Limitations
 - Requires a compatible browser, graphics acceleration, access to the public model assets and appropriate camera/mic permissions.
-- The face warp is a creative visual effect; lighting and pose affect tracking. No target-face upload or impersonation mode.
+- The face warp is a creative visual effect; lighting and pose affect tracking. Portrait mode uses a separate renderer.
 - No companion app, device driver, Telegram login, hosting, recording, or cloud inference is included. Virtual devices must be installed separately.
 - Actual webcam, microphone, OBS and Telegram interoperability must be tested on your Mac.
 
 Only use the studio with informed consent; let call participants know when their conversation is AI-altered.
 
 ## Development branch: reference images
-The reference-image milestone adds an explicit permission checkbox, a local portrait preview, format/size/dimension checks, and an optional MediaPipe single-face check. It does not animate the selected image or substitute it into the video feed. The photo is not sent to the server or stored between sessions.
+The reference-image milestone adds an explicit permission checkbox, a local portrait preview, format/size/dimension checks, and an optional MediaPipe single-face check. After validation, **Animate portrait** can use that image in Avatar mode. The photo is not sent to the server or stored between sessions.
 
 Use a synthetic portrait, your own likeness, or a portrait with explicit permission. Open the studio and tick the permission checkbox, select a JPG/PNG/WebP image, then click Check face. Remove clears the image. The face-check model must load successfully before this step can report a detectable face.
 
@@ -33,7 +33,7 @@ To run the validation unit tests: `node --test tests/reference-validation.test.m
 The image check identifies facial geometry; it does not verify identity or whether a person has consented.
 
 ## Development branch: synthetic avatar animation
-Select the **Avatar** preview or click **Use live avatar**, choose Nova or Sol, and start your camera. These built-in fictional characters are drawn with Canvas 2D. MediaPipe's live facial landmarks and expression scores drive head motion, blinking, mouth opening, and smiling. The selected reference image is not used as the character's texture or identity.
+Select the **Avatar** preview or click **Use live avatar**, choose Nova or Sol, and start your camera. These built-in fictional characters are drawn with Canvas 2D. MediaPipe's live facial landmarks and expression scores drive head motion, blinking, mouth opening, and smiling. Select **Animate portrait** for a separate photo-based mode.
 
 The character's video frames include a baked-in synthetic-avatar disclosure, and the clean output window follows the selected processed video mode. This is a stylized, local proof of motion—not a photorealistic animation or identity replacement model.
 
@@ -50,3 +50,8 @@ Run all tests with `node --test tests/*.test.mjs`. Browser webcam and actual vir
 - The extra model may reduce frame rate; turn upper-body tracking off if the camera lags. Models require internet access to load; the camera processing and image compositing run in the browser. The live avatar's permanent synthetic label is retained.
 
 These are stylized two-dimensional effects driven by facial and shoulder geometry; the webcam test is necessary to judge responsiveness on actual hardware. No photorealistic face replacement, voice clone or real-person impersonation is supported.
+
+## Animated portrait
+With permission to animate and share the likeness, select one front-facing portrait, check the face and click **Animate portrait**. Start the camera and center your pose. Tell participants before sharing the labeled output. Removing the image or withdrawing permission returns the portrait selection to Nova.
+
+The browser maps live expressions onto the source photo through WebGL. Hair, clothing and scenery come from the image. Gentle nods and small turns work best. This 2D effect approximates blinking and the inside of the mouth. Large movements can distort the background. It cannot reconstruct unseen angles or guarantee exact likeness. The studio does not save the photo to the repository.

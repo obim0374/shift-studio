@@ -22,7 +22,7 @@
 <section class="panel reference-panel" aria-labelledby="referenceTitle">
   <div class="panel-title"><h2 id="referenceTitle">Reference image</h2><span class="pill" id="referenceBadge">NOT SELECTED</span></div>
   <p class="muted">Use your own likeness, a synthetic identity, or a likeness you have explicit permission to use.</p>
-  <label class="switchline reference-consent"><input id="referenceConsent" type="checkbox"/><span>I have permission to use this reference.</span></label>
+  <label class="switchline reference-consent"><input id="referenceConsent" type="checkbox"/><span>I have permission to animate this likeness and show it on a live call.</span></label>
   <label class="reference-select" id="referenceSelect" for="referenceFile">
     <span class="reference-icon" aria-hidden="true">＋</span><strong>Select an image</strong><small>JPG, PNG or WebP · up to 8 MB</small>
     <input id="referenceFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled/>
@@ -34,20 +34,22 @@
   </div>
   <button class="button secondary full" id="referenceCheck" type="button" disabled>Check face</button>
   <p class="hint" id="referenceStatus" role="status" aria-live="polite">Confirm permission to get started. The image stays in this browser session.</p>
+  <button type="button" class="button primary avatar-activate center-pose" id="animatePortrait" disabled>Animate portrait <span>→</span></button>
+  <p class="hint" id="portraitStatus" role="status">Use a front-facing photo with open eyes and relaxed lips. The output is labeled AI-animated.</p>
 </section>
 <section class="panel avatar-panel" aria-labelledby="avatarTitle">
-  <div class="panel-title"><h2 id="avatarTitle">Live synthetic avatar</h2><span class="pill" id="avatarBadge">DEMO</span></div>
-  <p class="muted">Choose a built-in fictional character. Your camera drives its motion, blinking and mouth movement.</p>
-  <label class="field">Character<select id="avatarChoice"><option value="nova">Nova · Lavender</option><option value="sol">Sol · Amber</option></select></label>
+  <div class="panel-title"><h2 id="avatarTitle">Live avatar</h2><span class="pill" id="avatarBadge">DEMO</span></div>
+  <p class="muted">Choose a character or animate a checked portrait with your camera.</p>
+  <label class="field">Character<select id="avatarChoice"><option value="portrait" id="portraitOption" disabled>Animated portrait</option><option value="nova" selected>Nova · Lavender</option><option value="sol">Sol · Amber</option></select></label>
   <button class="button primary avatar-activate" type="button" id="activateAvatar">Use live avatar <span>→</span></button>
   <button class="button secondary full center-pose" type="button" id="centerPose" disabled>Center head pose</button>
   <p class="hint" id="poseStatus" role="status" aria-live="polite">Look straight ahead once tracking starts, then center your head pose.</p>
   <label class="switchline"><input type="checkbox" id="bodyTracking"/> <span>Enable upper-body tracking</span></label>
   <p class="hint" id="bodyStatus" role="status" aria-live="polite">Upper-body tracking is off.</p>
   <button class="button secondary full center-pose" type="button" id="centerBody" disabled>Center shoulders</button>
-  <p class="hint">This mode is animated from facial geometry, not the uploaded reference image.</p>
+  <p class="hint">Clothing and background controls apply to Nova and Sol. Portrait mode keeps the original scene.</p>
 </section>
-<section class="panel look-panel" aria-labelledby="lookTitle">
+<section class="panel look-panel" id="lookPanel" aria-labelledby="lookTitle">
   <div class="panel-title"><h2 id="lookTitle">Avatar appearance</h2></div>
   <label class="field">Clothing<select id="outfitChoice"><option value="hoodie">Hoodie</option><option value="tee">T-shirt</option><option value="jacket">Jacket</option></select></label>
   <label class="field">Fabric texture (optional)<input type="file" id="fabricFile" accept="image/jpeg,image/png,image/webp"/></label>

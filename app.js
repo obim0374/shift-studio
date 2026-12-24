@@ -1,4 +1,6 @@
 import {measurePitch, motionFromFace, neutralMotion, smoothMotion} from './avatar-motion.mjs';
+import {getPortrait} from './reference-image.js';
+import {preparePortrait} from './portrait.mjs';
 import {drawAvatar} from './avatar-engine.js';
 import {measureShoulders,bodyFromShoulders,neutralBody,smoothBody} from './body-motion.mjs';
 import {loadLookImage} from './avatar-look.mjs';
@@ -17,7 +19,38 @@ document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>s
 fields.forEach(k=>$(k).addEventListener('input',()=>{$(k+'Val').value=$(k).value;document.querySelectorAll('.preset').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});}));
 $('reset').onclick=()=>setPreset('natural');
 $('helpBtn').onclick=()=>$('setup').showModal();$('closeSetup').onclick=()=>$('setup').close();
+let portrait=null;
+function selectCharacter(name){
+ if(name==='portrait'&&!portrait){
+  const source=getPortrait();
+  try{
+   if(!source)throw Error('Check a portrait first.');
+   portrait=preparePortrait(source.image,source.marks);
+  }catch(error){
+   $('portraitStatus').textContent=error.message;
+   $('avatarChoice').value=state.avatar;return;
+  }
+ }
+ state.avatar=name;$('avatarChoice').value=name;
+ $('lookPanel').hidden=name==='portrait';
+ $('portraitStatus').textContent=name==='portrait'?'Portrait selected. Start the camera and center your head. Call output includes an AI label.':'For best results choose a front-facing portrait with relaxed lips.';
+ refreshAvatar();
+}
+window.addEventListener('portraitready',()=>{
+ $('animatePortrait').disabled=$('portraitOption').disabled=false;
+});
+window.addEventListener('portraitclear',()=>{
+ $('animatePortrait').disabled=$('portraitOption').disabled=true;
+ portrait?.close();portrait=null;
+ if(state.avatar==='portrait'){
+  avatarCtx.clearRect(0,0,avatarCanvas.width,avatarCanvas.height);
+  selectCharacter('nova');
+  if(state.stream)renderAvatar();
+ }
+});
+$('animatePortrait').onclick=()=>{selectCharacter('portrait');if(portrait)setView('avatar');};
 function renderAvatar(){
+ if(state.avatar==='portrait'&&portrait){portrait.draw(avatarCtx,state.motion,state.body);return;}
  drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar,state.look,state.body);
 }
 function refreshAvatar(){if(state.stream&&state.view==='avatar')renderAvatar();}
@@ -36,7 +69,7 @@ function setView(view){
 $('originalTab').onclick=()=>setView('original');
 $('effectTab').onclick=()=>setView('effect');
 $('avatarTab').onclick=$('activateAvatar').onclick=()=>setView('avatar');
-$('avatarChoice').onchange=()=>{state.avatar=$('avatarChoice').value;if(state.stream&&state.view==='avatar')renderAvatar()};
+$('avatarChoice').onchange=()=>selectCharacter($('avatarChoice').value);
 
 $('outfitChoice').onchange=()=>{state.look.outfit=$('outfitChoice').value;refreshAvatar();};
 $('backgroundChoice').onchange=()=>{state.look.background=$('backgroundChoice').value;if(state.look.background==='photo'&&!state.look.backgroundImage)$('backgroundStatus').textContent='Choose a background photo.';refreshAvatar();};
