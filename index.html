@@ -40,6 +40,8 @@
   <p class="muted">Choose a built-in fictional character. Your camera drives its motion, blinking and mouth movement.</p>
   <label class="field">Character<select id="avatarChoice"><option value="nova">Nova · Lavender</option><option value="sol">Sol · Amber</option></select></label>
   <button class="button primary avatar-activate" type="button" id="activateAvatar">Use live avatar <span>→</span></button>
+  <button class="button secondary full center-pose" type="button" id="centerPose" disabled>Center head pose</button>
+  <p class="hint" id="poseStatus" role="status" aria-live="polite">Look straight ahead once tracking starts, then center your head pose.</p>
   <p class="hint">This mode is animated from facial geometry, not the uploaded reference image.</p>
 </section>
 <section class="panel"><div class="panel-title"><h2>Face transformation</h2><button class="plain" id="reset">Reset</button></div><p class="muted">Adjust your own appearance, not someone else's identity.</p>

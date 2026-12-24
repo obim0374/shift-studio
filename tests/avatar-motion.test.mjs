@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { motionFromFace, neutralMotion, smoothMotion } from '../avatar-motion.mjs';
+import { measurePitch, motionFromFace, neutralMotion, smoothMotion } from '../avatar-motion.mjs';
 import { drawAvatar, AVATARS } from '../avatar-engine.js';
 
 // Minimal fabricated landmark geometry for testing (not someone's face).
@@ -34,6 +34,33 @@ test('head translation, roll and mouth motion are bounded',()=>{
  assert.equal(m.mouth,1);
  assert.ok(Object.entries(m).every(([key,val])=>key==='tracked'||Number.isFinite(val)&&Math.abs(val)<=1));
 });
+test('pitch is centered against the current neutral pose and distinguishes nods',()=>{
+ const marks=sample();
+ marks[10].z=.02; marks[152].z=.08;
+ const neutral=measurePitch(marks,4/3);
+ assert.ok(Number.isFinite(neutral));
+ assert.equal(motionFromFace(marks,[],4/3,neutral).pitch,0);
+ marks[10].z=-.12; marks[152].z=.20;
+ assert.ok(motionFromFace(marks,[],4/3,neutral).pitch>.35);
+ marks[10].z=.20; marks[152].z=-.12;
+ assert.ok(motionFromFace(marks,[],4/3,neutral).pitch<-.35);
+ marks[10].z=-20; marks[152].z=20;
+ assert.equal(motionFromFace(marks,[],4/3,neutral).pitch,.85);
+});
+test('pitch handles unavailable depth and degenerate geometry without jumping',()=>{
+ const marks=sample();
+ assert.equal(measurePitch(marks),null);
+ assert.equal(motionFromFace(marks).pitch,0);
+ marks[10].z=0; marks[152].z=.1; marks[152].y=marks[10].y;
+ assert.equal(measurePitch(marks),null);
+});
+test('pitch smoothing is responsive while still honoring zero and full blends',()=>{
+ const next={...neutralMotion(),tracked:true,pitch:.6};
+ assert.equal(smoothMotion(neutralMotion(),next,0).pitch,0);
+ assert.equal(smoothMotion(neutralMotion(),next,1).pitch,.6);
+ const mid=smoothMotion(neutralMotion(),next,.45).pitch;
+ assert.ok(mid>.6*.45&&mid<.6);
+});
 test('motion smoothing moves steadily toward the new expression',()=>{
  const next={...neutralMotion(),tracked:true,mouth:1};
  let a=smoothMotion(neutralMotion(),next,.5);
@@ -50,4 +77,24 @@ test('both synthetic characters render an embedded disclosure',()=>{
  ctx.fillText=t=>text.push(t);
  for (const key of Object.keys(AVATARS)) drawAvatar(ctx,960,720,{...neutralMotion(),tracked:true,mouth:.8,smile:.5,blinkL:.9},key);
  assert.deepEqual(text,['SYNTHETIC AVATAR','SYNTHETIC AVATAR']);
+});
+
+test('a nod lowers the drawn head and shifts face features compared with looking up',()=>{
+ const renderTransforms=pitch=>{
+   const translates=[], scales=[];
+   const methods=['save','restore','setTransform','fillRect','rotate','beginPath','ellipse','arc','fill','stroke','moveTo','bezierCurveTo','closePath','clip','fillText'];
+   const ctx=Object.fromEntries(methods.map(k=>[k,()=>{}]));
+   ctx.translate=(...args)=>translates.push(args);
+   ctx.scale=(...args)=>scales.push(args);
+   ctx.createLinearGradient=ctx.createRadialGradient=()=>({addColorStop(){}});
+   ctx.measureText=t=>({width:t.length*8});
+   drawAvatar(ctx,960,720,{...neutralMotion(),tracked:true,pitch},'sol');
+   return {translates,scales};
+ };
+ const down=renderTransforms(.5), up=renderTransforms(-.5), straight=renderTransforms(0);
+ // After positioning the canvas and torso, translate the head, then face.
+ assert.ok(down.translates[3][1]>straight.translates[3][1]);
+ assert.ok(up.translates[3][1]<straight.translates[3][1]);
+ assert.ok(down.translates.at(-1)[1]>up.translates.at(-1)[1]);
+ assert.ok(down.scales[1][1]<straight.scales[1][1]);
 });

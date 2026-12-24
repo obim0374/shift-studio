@@ -34,7 +34,10 @@ export function drawAvatar(ctx, width, height, motion, avatarKey='nova'){
   for(const r of [166,194,222]){ctx.beginPath();ctx.arc(400,278,r,0,2*Math.PI);ctx.stroke()}
   ctx.save();
   const x=motion.x*48, y=motion.y*36, roll=motion.roll*.85, yaw=motion.yaw;
+  const pitch=Math.max(-.85,Math.min(.85,motion.pitch||0));
   ctx.translate(400+x,300+y);
+  // Neck and shoulders stay anchored as the head nods.
+  path(ctx,[-43,74],[[-49,128,-43,172,-55,204],[-20,235,20,235,55,204],[43,172,49,128,43,74]],a.shade);
   // Shoulders and hoodie remain relatively steady when the head tilts.
   const cloth=grad(ctx,-120,200,140,360,[[0,a.cloth],[1,a.hair]]);
   path(ctx,[-220,303],[[-216,227,-162,209,-76,193],[-48,175,46,175,76,193],[163,209,214,227,220,303],[220,329,220,329,220,329],[-220,329,-220,329,-220,303]],cloth);
@@ -43,9 +46,10 @@ export function drawAvatar(ctx, width, height, motion, avatarKey='nova'){
   path(ctx,[-28,239],[[-32,267,-29,292,-31,316]],null,a.trim,2.5);
   path(ctx,[28,239],[[32,267,29,292,31,316]],null,a.trim,2.5);
   // Head pivots independently of the shoulders.
-  ctx.save();ctx.translate(0,-33);ctx.rotate(roll);ctx.scale(1-Math.abs(yaw)*.08,1);ctx.translate(yaw*16,0);
-  // Neck and ear shadows.
-  path(ctx,[-46,101],[[-49,143,-47,164,-54,180],[-14,203,14,203,54,180],[47,164,49,143,46,101]],a.shade);
+  ctx.save();ctx.translate(0,-33+pitch*39);ctx.rotate(roll);
+  // Approximate foreshortening on our 2D artwork as the head rotates up/down.
+  ctx.scale(1-Math.abs(yaw)*.08,1-Math.abs(pitch)*.25);ctx.translate(yaw*16,0);
+  // Ear shadows.
   ellipse(ctx,-109,3,15,29,a.shade);ellipse(ctx,109,3,15,29,a.shade);
   ellipse(ctx,-111,4,5,15,a.light);ellipse(ctx,111,4,5,15,a.light);
   // Custom synthetic face silhouette.
@@ -55,6 +59,7 @@ export function drawAvatar(ctx, width, height, motion, avatarKey='nova'){
   const hair=grad(ctx,-100,-160,103,-30,[[0,a.hairLight],[1,a.hair]]);
   path(ctx,[-112,-24],[[-137,-77,-100,-166,-27,-172],[31,-198,113,-156,119,-87],[130,-62,110,-28,110,-14],[97,-72,74,-76,68,-102],[35,-61,-20,-67,-43,-83],[-63,-56,-88,-75,-106,-35],[-108,-31,-110,-28,-112,-24]],hair);
   path(ctx,[-87,-117],[[-52,-152,32,-174,80,-135]],null,a.hairLight,5);
+  ctx.save();ctx.translate(0,pitch*29);
   ellipse(ctx,-73,46,16,8,a.shade+'65');ellipse(ctx,73,46,16,8,a.shade+'65');
   const shift=yaw*15;
   // Expressions: eyebrows, blinking eyes, nose and animated mouth.
@@ -73,7 +78,7 @@ export function drawAvatar(ctx, width, height, motion, avatarKey='nova'){
   }
   // Small luminous accents make the design explicitly digital.
   ellipse(ctx,-82,22,3.3,3.3,a.trim);ellipse(ctx,82,22,3.3,3.3,a.trim);
-  ctx.restore();ctx.restore();
+  ctx.restore();ctx.restore();ctx.restore();
   // Disclosure is embedded in the rendered frames, including canvas captures.
   const fontSize=Math.max(12,Math.round(Math.min(width,height)*.022));
   ctx.setTransform(1,0,0,1,0,0);ctx.font='700 '+fontSize+'px system-ui';

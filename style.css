@@ -28,3 +28,5 @@
 .avatar-activate{width:100%;justify-content:space-between}
 .avatar-panel .pill.ready{color:var(--acid);background:#293b23}
 @media(max-width:620px){.tabs button{padding:5px 7px}}
+
+.center-pose{margin-top:8px}

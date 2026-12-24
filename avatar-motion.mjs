@@ -2,7 +2,7 @@
 // The renderer receives motion only; it does not receive a reference photograph.
 const clamp = (v, min, max) => Math.max(min, Math.min(max, Number.isFinite(v) ? v : 0));
 export const neutralMotion = () => ({
-  tracked:false, x:0, y:0, roll:0, yaw:0, mouth:0, smile:0, blinkL:0, blinkR:0, brow:0
+  tracked:false, x:0, y:0, roll:0, yaw:0, pitch:0, mouth:0, smile:0, blinkL:0, blinkR:0, brow:0
 });
 
 const score = (categories, names, fallback = 0) => {
@@ -12,7 +12,19 @@ const score = (categories, names, fallback = 0) => {
 };
 const dist = (a, b, aspect = 1) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
 
-export function motionFromFace(landmarks, categories = [], aspect = 4 / 3) {
+// Compare forehead and chin depth. MediaPipe z is scaled like x, so convert
+// y to x units before measuring the angle. Positive pitch means looking down.
+// This is an approximate relative angle, not a metric 3D pose.
+export function measurePitch(landmarks, aspect = 4 / 3) {
+  const top = landmarks?.[10], chin = landmarks?.[152];
+  if (!(Number.isFinite(aspect) && aspect > 0) ||
+      ![top, chin].every(p => p && [p.x, p.y, p.z].every(Number.isFinite))) return null;
+  const span = Math.hypot(chin.x - top.x, (chin.y - top.y) / aspect);
+  if (span < .04) return null;
+  return Math.atan2(chin.z - top.z, span);
+}
+
+export function motionFromFace(landmarks, categories = [], aspect = 4 / 3, neutralPitch = 0) {
   if (!landmarks) return neutralMotion();
   const needed = [1,10,13,14,33,61,133,145,152,159,234,263,291,362,374,386,454];
   if (needed.some(i => !landmarks[i] || !Number.isFinite(landmarks[i].x) || !Number.isFinite(landmarks[i].y))) {
@@ -26,12 +38,14 @@ export function motionFromFace(landmarks, categories = [], aspect = 4 / 3) {
   const eyeR = {x:(p(362).x+p(263).x)/2,y:(p(362).y+p(263).y)/2};
   const mouthFallback = clamp(dist(p(13),p(14),aspect) / Math.max(.015,dist(p(61),p(291),aspect))*2.0,0,1);
   const blink = (upper, lower, inner, outer) => clamp(1 - dist(p(upper),p(lower),aspect) / Math.max(.008,dist(p(inner),p(outer),aspect)) / .28,0,1);
+  const pitch = measurePitch(landmarks, aspect);
   return {
     tracked:true,
     x:clamp((.5-cx)*2,-.65,.65),  // mirror the camera
     y:clamp((cy-.5)*2,-.65,.65),
     roll:clamp(-Math.atan2(eyeR.y-eyeL.y,(eyeR.x-eyeL.x)*aspect),-.55,.55),
     yaw:clamp(-(p(1).x-cx)/width*3,-.8,.8),
+    pitch:pitch === null ? 0 : clamp((pitch - (Number.isFinite(neutralPitch) ? neutralPitch : pitch))*1.25,-.85,.85),
     mouth:score(categories,['jawOpen'],mouthFallback),
     smile:score(categories,['mouthSmileLeft','mouthSmileRight']),
     blinkL:score(categories,['eyeBlinkLeft'],blink(386,374,362,263)),
@@ -44,7 +58,11 @@ export function smoothMotion(previous, next, amount = .45) {
   const out = neutralMotion();
   for (const k of Object.keys(out)) {
     if (k === 'tracked') out[k] = Boolean(next.tracked);
-    else out[k] = (previous[k] || 0) * (1 - blend) + (next[k] || 0) * blend;
+    else {
+      // Respond more quickly to a nod without removing smoothing.
+      const b = k === 'pitch' ? 1 - (1 - blend)**2 : blend;
+      out[k] = (previous[k] || 0) * (1 - b) + (next[k] || 0) * b;
+    }
   }
   return out;
 }

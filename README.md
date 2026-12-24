@@ -37,4 +37,6 @@ Select the **Avatar** preview or click **Use live avatar**, choose Nova or Sol, 
 
 The character's video frames include a baked-in synthetic-avatar disclosure, and the clean output window follows the selected processed video mode. This is a stylized, local proof of motion—not a photorealistic animation or identity replacement model.
 
+For improved nodding, look straight toward the camera and click **Center head pose** after tracking starts. The browser estimates relative vertical head rotation from the depth of the tracked forehead and chin, then applies a stylized 2D tilt to the avatar. Recenter if the resting pose is offset. It updates automatically for either character and retains the disclosure. Extreme angles and different lighting may still affect accuracy.
+
 Run all tests with `node --test tests/*.test.mjs`. Browser webcam and actual virtual-camera compatibility must still be tested.

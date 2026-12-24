@@ -1,11 +1,11 @@
-import {motionFromFace, neutralMotion, smoothMotion} from './avatar-motion.mjs';
+import {measurePitch, motionFromFace, neutralMotion, smoothMotion} from './avatar-motion.mjs';
 import {drawAvatar} from './avatar-engine.js';
 const $=id=>document.getElementById(id);
 const camera=$('camera'), canvas=$('transformed'), preview=$('preview');
 const avatarCanvas=$('avatarCanvas'), avatarCtx=avatarCanvas.getContext('2d');
 const fields=['width','jaw','eyes','warm'];
 const presets={natural:[0,0,0,0],defined:[-20,-32,8,-5],soft:[18,22,15,14]};
-const state={stream:null,detector:null,loading:false,face:null,raf:0,lastFrame:-1,lastDetection:0,frames:0,lastFPS:0,output:null,outputStream:null,mic:null,voice:null,voiceBusy:false,view:'effect',motion:neutralMotion(),avatar:'nova',outputCanvas:null};
+const state={stream:null,detector:null,loading:false,face:null,raf:0,lastFrame:-1,lastDetection:0,frames:0,lastFPS:0,output:null,outputStream:null,mic:null,voice:null,voiceBusy:false,view:'effect',motion:neutralMotion(),neutralPitch:null,lastPitch:null,avatar:'nova',outputCanvas:null};
 let gl, program, tex, uniforms={};
 function status(text,live=false){$('globalStatus').textContent=text;$('liveDot').classList.toggle('live',live);}
 function tracking(text){$('trackingStatus').textContent=text;}
@@ -30,6 +30,21 @@ $('originalTab').onclick=()=>setView('original');
 $('effectTab').onclick=()=>setView('effect');
 $('avatarTab').onclick=$('activateAvatar').onclick=()=>setView('avatar');
 $('avatarChoice').onchange=()=>{state.avatar=$('avatarChoice').value;if(state.stream&&state.view==='avatar')drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar)};
+
+function updatePitchControl(pitch){
+ state.lastPitch=pitch;
+ $('centerPose').disabled=pitch===null;
+}
+function resetPitch(){
+ state.neutralPitch=null;updatePitchControl(null);
+ $('poseStatus').textContent='Look straight ahead once tracking starts, then center your head pose.';
+}
+$('centerPose').onclick=()=>{
+ if(state.lastPitch===null)return;
+ state.neutralPitch=state.lastPitch;
+ state.motion.pitch=0;
+ $('poseStatus').textContent='Head pose centered. Try slowly nodding up and down.';
+};
 
 const vertex=`attribute vec2 position; varying vec2 uv; void main(){uv=position*.5+.5; gl_Position=vec4(position,0.,1.);}`;
 const fragment=`precision mediump float; varying vec2 uv; uniform sampler2D cam; uniform vec4 face; uniform vec4 eyes; uniform vec4 changes; uniform float found; uniform float aspect;
@@ -78,8 +93,16 @@ function detect(now){
  if(!state.detector||now-state.lastDetection<65)return;
  state.lastDetection=now;
  try{const result=state.detector.detectForVideo(camera,now);const marks=result.faceLandmarks?.[0];
- if(!marks){state.face=null;state.motion=smoothMotion(state.motion,neutralMotion());tracking('Looking for your face…');return;}
- state.motion=smoothMotion(state.motion,motionFromFace(marks,result.faceBlendshapes?.[0]?.categories||[],canvas.width/canvas.height));
+ if(!marks){state.face=null;updatePitchControl(null);state.motion=smoothMotion(state.motion,neutralMotion());tracking('Looking for your face…');return;}
+ const aspect=canvas.width/canvas.height;
+ const pitch=measurePitch(marks,aspect);
+ updatePitchControl(pitch);
+ // First valid reading becomes the neutral pose; the button can recenter it.
+ if(state.neutralPitch===null&&pitch!==null){
+  state.neutralPitch=pitch;
+  $('poseStatus').textContent='Head pose initialized. Look straight ahead and center it if needed.';
+ }
+ state.motion=smoothMotion(state.motion,motionFromFace(marks,result.faceBlendshapes?.[0]?.categories||[],aspect,state.neutralPitch));
  // Face oval plus central eye points; landmark coordinates are normalized.
  const oval=[10,152,234,454,127,356,172,397,148,377,54,284,21,251];
  const xs=oval.map(i=>marks[i].x),ys=oval.map(i=>1-marks[i].y);
@@ -87,7 +110,7 @@ function detect(now){
  const eye=(a,b)=>[(marks[a].x+marks[b].x)/2,1-(marks[a].y+marks[b].y)/2];
  const current=[(minX+maxX)/2,(minY+maxY)/2,(maxX-minX)/2,(maxY-minY)/2,...eye(33,133),...eye(362,263)];
  state.face=state.face?current.map((x,i)=>state.face[i]*.55+x*.45):current;tracking('Face tracking active');
- }catch(e){console.warn(e);state.face=null;state.motion=neutralMotion();tracking('Face tracking interrupted');}
+ }catch(e){console.warn(e);state.face=null;state.motion=neutralMotion();updatePitchControl(null);tracking('Face tracking interrupted');}
 }
 function render(now){
  if(!state.stream)return;
@@ -114,7 +137,7 @@ async function startCamera(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Open this studio on localhost in a supported browser.');
   setupGL();
   state.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false});
-  camera.srcObject=state.stream;await camera.play();canvas.width=camera.videoWidth;canvas.height=camera.videoHeight;avatarCanvas.width=canvas.width;avatarCanvas.height=canvas.height;state.motion=neutralMotion();
+  camera.srcObject=state.stream;await camera.play();canvas.width=camera.videoWidth;canvas.height=camera.videoHeight;avatarCanvas.width=canvas.width;avatarCanvas.height=canvas.height;state.motion=neutralMotion();resetPitch();
   $('dimensions').textContent=canvas.width+' × '+canvas.height;
   preview.classList.add('running');preview.style.aspectRatio=canvas.width+'/'+canvas.height;
   $('previewTag').textContent='LIVE';$('startBtn').textContent='Stop camera';$('outputBtn').disabled=false;status('Camera live',true);
@@ -125,7 +148,7 @@ async function startCamera(){
  finally{$('startBtn').disabled=false;}
 }
 function stopCamera(){
- cancelAnimationFrame(state.raf);state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;camera.srcObject=null;state.face=null;state.motion=neutralMotion();
+ cancelAnimationFrame(state.raf);state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;camera.srcObject=null;state.face=null;state.motion=neutralMotion();resetPitch();
  state.outputStream?.getTracks().forEach(t=>t.stop());state.outputStream=null;state.outputCanvas=null;if(state.output&&!state.output.closed)state.output.close();state.output=null;
  preview.classList.remove('running');preview.style.aspectRatio='4/3';$('previewTag').textContent='CAMERA OFF';$('startBtn').innerHTML='Start camera <span>→</span>';$('outputBtn').disabled=true;$('fps').textContent='— FPS';$('dimensions').textContent='— × —';status('Studio offline');tracking('Camera off');
 }
