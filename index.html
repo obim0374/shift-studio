@@ -13,8 +13,8 @@
 <div class="intro"><div><p class="eyebrow">LIVE TRANSFORMATION</p><h1>Your studio, in real time.</h1><p>Transform your camera feed and optionally apply live voice effects.</p></div><button class="button primary" id="startBtn">Start camera <span>→</span></button></div>
 <div class="workspace">
 <section class="stage">
-<div class="stage-head"><div><h2>Live preview</h2><span class="muted" id="trackingStatus">Camera off</span></div><div class="tabs" aria-label="Preview mode"><button class="active" id="effectTab">Transformed</button><button id="originalTab">Original</button></div></div>
-<div class="preview" id="preview"><video id="camera" playsinline muted autoplay></video><canvas id="transformed" width="640" height="480"></canvas><div class="watermark" id="watermark">AI-ALTERED VIDEO</div><div class="empty" id="empty"><div class="camera-icon">◉</div><h3>You're off camera</h3><p>Start your camera to preview a live transformation.</p></div><div class="preview-tag" id="previewTag">CAMERA OFF</div></div>
+<div class="stage-head"><div><h2>Live preview</h2><span class="muted" id="trackingStatus">Camera off</span></div><div class="tabs" aria-label="Preview mode"><button class="active" id="effectTab">Transformed</button><button id="avatarTab">Avatar</button><button id="originalTab">Original</button></div></div>
+<div class="preview" id="preview"><video id="camera" playsinline muted autoplay></video><canvas id="transformed" width="640" height="480"></canvas><canvas id="avatarCanvas" width="640" height="480" aria-label="Synthetic animated avatar"></canvas><div class="watermark" id="watermark">AI-ALTERED VIDEO</div><div class="empty" id="empty"><div class="camera-icon">◉</div><h3>You're off camera</h3><p>Start your camera to preview a live transformation.</p></div><div class="preview-tag" id="previewTag">CAMERA OFF</div></div>
 <div class="stage-foot"><span><span class="mini-dot"></span> Local video processing</span><span id="fps">— FPS</span><span id="dimensions">— × —</span></div>
 <div class="notice"><div class="notice-icon">↗</div><div><strong>Connect to Telegram</strong><p>Open the clean output window and use a compatible virtual camera. The AI-altered video label stays visible.</p></div><button class="button secondary small" id="helpBtn">Setup</button></div>
 </section>
@@ -34,6 +34,13 @@
   </div>
   <button class="button secondary full" id="referenceCheck" type="button" disabled>Check face</button>
   <p class="hint" id="referenceStatus" role="status" aria-live="polite">Confirm permission to get started. The image stays in this browser session.</p>
+</section>
+<section class="panel avatar-panel" aria-labelledby="avatarTitle">
+  <div class="panel-title"><h2 id="avatarTitle">Live synthetic avatar</h2><span class="pill" id="avatarBadge">DEMO</span></div>
+  <p class="muted">Choose a built-in fictional character. Your camera drives its motion, blinking and mouth movement.</p>
+  <label class="field">Character<select id="avatarChoice"><option value="nova">Nova · Lavender</option><option value="sol">Sol · Amber</option></select></label>
+  <button class="button primary avatar-activate" type="button" id="activateAvatar">Use live avatar <span>→</span></button>
+  <p class="hint">This mode is animated from facial geometry, not the uploaded reference image.</p>
 </section>
 <section class="panel"><div class="panel-title"><h2>Face transformation</h2><button class="plain" id="reset">Reset</button></div><p class="muted">Adjust your own appearance, not someone else's identity.</p>
 <div class="presets" aria-label="Face presets">

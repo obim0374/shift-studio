@@ -1,8 +1,11 @@
+import {motionFromFace, neutralMotion, smoothMotion} from './avatar-motion.mjs';
+import {drawAvatar} from './avatar-engine.js';
 const $=id=>document.getElementById(id);
 const camera=$('camera'), canvas=$('transformed'), preview=$('preview');
+const avatarCanvas=$('avatarCanvas'), avatarCtx=avatarCanvas.getContext('2d');
 const fields=['width','jaw','eyes','warm'];
 const presets={natural:[0,0,0,0],defined:[-20,-32,8,-5],soft:[18,22,15,14]};
-const state={stream:null,detector:null,loading:false,face:null,raf:0,lastFrame:-1,lastDetection:0,frames:0,lastFPS:0,output:null,outputStream:null,mic:null,voice:null,voiceBusy:false,view:'effect'};
+const state={stream:null,detector:null,loading:false,face:null,raf:0,lastFrame:-1,lastDetection:0,frames:0,lastFPS:0,output:null,outputStream:null,mic:null,voice:null,voiceBusy:false,view:'effect',motion:neutralMotion(),avatar:'nova',outputCanvas:null};
 let gl, program, tex, uniforms={};
 function status(text,live=false){$('globalStatus').textContent=text;$('liveDot').classList.toggle('live',live);}
 function tracking(text){$('trackingStatus').textContent=text;}
@@ -12,8 +15,22 @@ document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>s
 fields.forEach(k=>$(k).addEventListener('input',()=>{$(k+'Val').value=$(k).value;document.querySelectorAll('.preset').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});}));
 $('reset').onclick=()=>setPreset('natural');
 $('helpBtn').onclick=()=>$('setup').showModal();$('closeSetup').onclick=()=>$('setup').close();
-function setView(view){state.view=view;preview.classList.toggle('original',view==='original');$('originalTab').classList.toggle('active',view==='original');$('effectTab').classList.toggle('active',view==='effect');}
-$('originalTab').onclick=()=>setView('original');$('effectTab').onclick=()=>setView('effect');
+function setView(view){
+ state.view=view;preview.classList.toggle('original',view==='original');preview.classList.toggle('avatar',view==='avatar');
+ const tabs={original:'originalTab',effect:'effectTab',avatar:'avatarTab'};
+ for(const [name,id] of Object.entries(tabs)){
+   $(id).classList.toggle('active',name===view);$(id).setAttribute('aria-pressed',String(name===view));
+ }
+ $('avatarBadge').textContent=view==='avatar'?'SELECTED':'DEMO';
+ $('avatarBadge').classList.toggle('ready',view==='avatar');
+ if(state.stream&&view==='avatar')drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar);
+ refreshOutputStream();
+}
+$('originalTab').onclick=()=>setView('original');
+$('effectTab').onclick=()=>setView('effect');
+$('avatarTab').onclick=$('activateAvatar').onclick=()=>setView('avatar');
+$('avatarChoice').onchange=()=>{state.avatar=$('avatarChoice').value;if(state.stream&&state.view==='avatar')drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar)};
+
 const vertex=`attribute vec2 position; varying vec2 uv; void main(){uv=position*.5+.5; gl_Position=vec4(position,0.,1.);}`;
 const fragment=`precision mediump float; varying vec2 uv; uniform sampler2D cam; uniform vec4 face; uniform vec4 eyes; uniform vec4 changes; uniform float found; uniform float aspect;
 float ellipse(vec2 p,vec2 c,vec2 r){return length((p-c)/max(r,vec2(0.001)));}
@@ -51,7 +68,7 @@ async function loadDetector(){
   const root='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
   const {FaceLandmarker,FilesetResolver}=await import(root+'/vision_bundle.mjs');
   const files=await FilesetResolver.forVisionTasks(root+'/wasm');
-  const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numFaces:1,minFaceDetectionConfidence:.5,minTrackingConfidence:.5};
+  const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numFaces:1,minFaceDetectionConfidence:.5,minTrackingConfidence:.5,outputFaceBlendshapes:true};
   try{state.detector=await FaceLandmarker.createFromOptions(files,options)}catch{options.baseOptions.delegate='CPU';state.detector=await FaceLandmarker.createFromOptions(files,options)}
   if(state.stream)tracking('Looking for your face…');
  }catch(e){console.warn('Face tracking unavailable',e);if(state.stream)tracking('Face model unavailable — internet access required');}
@@ -60,7 +77,9 @@ async function loadDetector(){
 function detect(now){
  if(!state.detector||now-state.lastDetection<65)return;
  state.lastDetection=now;
- try{const marks=state.detector.detectForVideo(camera,now).faceLandmarks?.[0];if(!marks){state.face=null;tracking('Looking for your face…');return;}
+ try{const result=state.detector.detectForVideo(camera,now);const marks=result.faceLandmarks?.[0];
+ if(!marks){state.face=null;state.motion=smoothMotion(state.motion,neutralMotion());tracking('Looking for your face…');return;}
+ state.motion=smoothMotion(state.motion,motionFromFace(marks,result.faceBlendshapes?.[0]?.categories||[],canvas.width/canvas.height));
  // Face oval plus central eye points; landmark coordinates are normalized.
  const oval=[10,152,234,454,127,356,172,397,148,377,54,284,21,251];
  const xs=oval.map(i=>marks[i].x),ys=oval.map(i=>1-marks[i].y);
@@ -68,18 +87,22 @@ function detect(now){
  const eye=(a,b)=>[(marks[a].x+marks[b].x)/2,1-(marks[a].y+marks[b].y)/2];
  const current=[(minX+maxX)/2,(minY+maxY)/2,(maxX-minX)/2,(maxY-minY)/2,...eye(33,133),...eye(362,263)];
  state.face=state.face?current.map((x,i)=>state.face[i]*.55+x*.45):current;tracking('Face tracking active');
- }catch(e){console.warn(e);state.face=null;tracking('Face tracking interrupted');}
+ }catch(e){console.warn(e);state.face=null;state.motion=neutralMotion();tracking('Face tracking interrupted');}
 }
 function render(now){
  if(!state.stream)return;
  if(camera.readyState>=2&&camera.currentTime!==state.lastFrame){
   state.lastFrame=camera.currentTime;
   detect(now);
-  gl.viewport(0,0,canvas.width,canvas.height);gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,camera);
-  const f=state.face||[.5,.5,.1,.1,.45,.55,.55,.55];
-  gl.uniform4fv(uniforms.face,f.slice(0,4));gl.uniform4fv(uniforms.eyes,f.slice(4));gl.uniform4fv(uniforms.changes,values());gl.uniform1f(uniforms.found,state.face?1:0);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  if(state.view==='avatar'){
+    drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar);
+  }else{
+    gl.viewport(0,0,canvas.width,canvas.height);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,camera);
+    const f=state.face||[.5,.5,.1,.1,.45,.55,.55,.55];
+    gl.uniform4fv(uniforms.face,f.slice(0,4));gl.uniform4fv(uniforms.eyes,f.slice(4));gl.uniform4fv(uniforms.changes,values());gl.uniform1f(uniforms.found,state.face?1:0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
   state.frames++;
  }
  if(now-state.lastFPS>=1000){$('fps').textContent=Math.round(state.frames*1000/Math.max(1,now-state.lastFPS))+' FPS';state.frames=0;state.lastFPS=now;}
@@ -91,7 +114,7 @@ async function startCamera(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Open this studio on localhost in a supported browser.');
   setupGL();
   state.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false});
-  camera.srcObject=state.stream;await camera.play();canvas.width=camera.videoWidth;canvas.height=camera.videoHeight;
+  camera.srcObject=state.stream;await camera.play();canvas.width=camera.videoWidth;canvas.height=camera.videoHeight;avatarCanvas.width=canvas.width;avatarCanvas.height=canvas.height;state.motion=neutralMotion();
   $('dimensions').textContent=canvas.width+' × '+canvas.height;
   preview.classList.add('running');preview.style.aspectRatio=canvas.width+'/'+canvas.height;
   $('previewTag').textContent='LIVE';$('startBtn').textContent='Stop camera';$('outputBtn').disabled=false;status('Camera live',true);
@@ -102,20 +125,37 @@ async function startCamera(){
  finally{$('startBtn').disabled=false;}
 }
 function stopCamera(){
- cancelAnimationFrame(state.raf);state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;camera.srcObject=null;state.face=null;
- state.outputStream?.getTracks().forEach(t=>t.stop());state.outputStream=null;if(state.output&&!state.output.closed)state.output.close();state.output=null;
+ cancelAnimationFrame(state.raf);state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;camera.srcObject=null;state.face=null;state.motion=neutralMotion();
+ state.outputStream?.getTracks().forEach(t=>t.stop());state.outputStream=null;state.outputCanvas=null;if(state.output&&!state.output.closed)state.output.close();state.output=null;
  preview.classList.remove('running');preview.style.aspectRatio='4/3';$('previewTag').textContent='CAMERA OFF';$('startBtn').innerHTML='Start camera <span>→</span>';$('outputBtn').disabled=true;$('fps').textContent='— FPS';$('dimensions').textContent='— × —';status('Studio offline');tracking('Camera off');
 }
 $('startBtn').onclick=()=>state.stream?stopCamera():startCamera();
+function refreshOutputStream(){
+ if(!state.stream||!state.output||state.output.closed)return;
+ const mode=state.view==='avatar'?'avatar':'effect';
+ const source=mode==='avatar'?avatarCanvas:canvas;
+ if(state.outputCanvas===source&&state.outputStream)return;
+ const previous=state.outputStream;
+ state.outputStream=source.captureStream(30);state.outputCanvas=source;
+ const stream=state.outputStream;
+ previous?.getTracks().forEach(t=>t.stop());
+ let attempts=0;
+ const attach=()=>{
+  if(state.outputStream!==stream||!state.output||state.output.closed)return;
+  if(typeof state.output.connectOutput==='function')state.output.connectOutput(stream,mode).catch(console.warn);
+  else if(attempts++<80)setTimeout(attach,60);
+  else tracking('Output window did not load. Close it and reopen it.');
+ };
+ attach();
+}
 $('outputBtn').onclick=()=>{
  if(!state.stream)return;
  if(state.output&&!state.output.closed){state.output.focus();return;}
  try{
   state.output=window.open('./output.html','shiftOutput','popup,width=960,height=720');
   if(!state.output){tracking('Allow popups to open the output window.');return;}
-  state.outputStream?.getTracks().forEach(t=>t.stop());state.outputStream=canvas.captureStream(30);
-  const attach=()=>{if(state.output&&!state.output.closed&&typeof state.output.connectOutput==='function')state.output.connectOutput(state.outputStream).catch(console.warn);else if(state.output&&!state.output.closed)setTimeout(attach,60)};
-  attach();
+  state.outputStream?.getTracks().forEach(t=>t.stop());state.outputStream=null;state.outputCanvas=null;
+  refreshOutputStream();
  }catch(e){tracking('Output window unavailable: '+e.message);}
 };
 const monitor=$('audioMonitor');

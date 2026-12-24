@@ -31,3 +31,10 @@ Use a synthetic portrait, your own likeness, or a portrait with explicit permiss
 To run the validation unit tests: `node --test tests/reference-validation.test.mjs`.
 
 The image check identifies facial geometry; it does not verify identity or whether a person has consented.
+
+## Development branch: synthetic avatar animation
+Select the **Avatar** preview or click **Use live avatar**, choose Nova or Sol, and start your camera. These built-in fictional characters are drawn with Canvas 2D. MediaPipe's live facial landmarks and expression scores drive head motion, blinking, mouth opening, and smiling. The selected reference image is not used as the character's texture or identity.
+
+The character's video frames include a baked-in synthetic-avatar disclosure, and the clean output window follows the selected processed video mode. This is a stylized, local proof of motion—not a photorealistic animation or identity replacement model.
+
+Run all tests with `node --test tests/*.test.mjs`. Browser webcam and actual virtual-camera compatibility must still be tested.

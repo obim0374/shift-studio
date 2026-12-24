@@ -18,3 +18,13 @@
 .reference-preview strong{font-size:12px}.reference-preview .muted{font-size:11px}
 .reference-panel .pill.ready{color:var(--acid);background:#293b23}
 .reference-panel .pill.error{color:#ffaba6;background:#412927}
+
+/* Synthetic avatar: separate canvas and a clear indication of synthetic output. */
+.controls,.panel,.stage{min-width:0}.reference-preview{min-width:0}.reference-preview div{max-width:100%}
+.preview.running.avatar #transformed,.preview.running.avatar #camera{visibility:hidden}
+.preview.running.avatar #avatarCanvas{visibility:visible}
+.preview:not(.avatar) #avatarCanvas{visibility:hidden}
+.preview.running.avatar .watermark{display:none}
+.avatar-activate{width:100%;justify-content:space-between}
+.avatar-panel .pill.ready{color:var(--acid);background:#293b23}
+@media(max-width:620px){.tabs button{padding:5px 7px}}
