@@ -1,8 +1,8 @@
 import {measurePitch, motionFromFace, neutralMotion, smoothMotion} from './avatar-motion.mjs';
 import {getPortrait} from './reference-image.js';
-import {preparePortrait} from './portrait.mjs';
+import {preparePortrait,portraitLean} from './portrait.mjs';
 import {drawAvatar} from './avatar-engine.js';
-import {measureShoulders,bodyFromShoulders,neutralBody,smoothBody} from './body-motion.mjs';
+import {gestureArms,measureShoulders,bodyFromShoulders,neutralBody,smoothBody} from './body-motion.mjs';
 import {loadLookImage} from './avatar-look.mjs';
 const $=id=>document.getElementById(id);
 const camera=$('camera'), canvas=$('transformed'), preview=$('preview');
@@ -19,7 +19,7 @@ document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>s
 fields.forEach(k=>$(k).addEventListener('input',()=>{$(k+'Val').value=$(k).value;document.querySelectorAll('.preset').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});}));
 $('reset').onclick=()=>setPreset('natural');
 $('helpBtn').onclick=()=>$('setup').showModal();$('closeSetup').onclick=()=>$('setup').close();
-let portrait=null;
+let portrait=null,neutralWidth=null,lastWidth=null,lean=0;
 function selectCharacter(name){
  if(name==='portrait'&&!portrait){
   const source=getPortrait();
@@ -32,6 +32,8 @@ function selectCharacter(name){
   }
  }
  state.avatar=name;$('avatarChoice').value=name;
+ $('gestureOptions').hidden=name==='portrait';
+ state.body.arms=[];
  $('lookPanel').hidden=name==='portrait';
  $('portraitStatus').textContent=name==='portrait'?'Portrait selected. Start the camera and center your head. Call output includes an AI label.':'For best results choose a front-facing portrait with relaxed lips.';
  refreshAvatar();
@@ -50,7 +52,7 @@ window.addEventListener('portraitclear',()=>{
 });
 $('animatePortrait').onclick=()=>{selectCharacter('portrait');if(portrait)setView('avatar');};
 function renderAvatar(){
- if(state.avatar==='portrait'&&portrait){portrait.draw(avatarCtx,state.motion,state.body);return;}
+ if(state.avatar==='portrait'&&portrait){portrait.draw(avatarCtx,state.motion,state.body,lean);return;}
  drawAvatar(avatarCtx,avatarCanvas.width,avatarCanvas.height,state.motion,state.avatar,state.look,state.body);
 }
 function refreshAvatar(){if(state.stream&&state.view==='avatar')renderAvatar();}
@@ -96,7 +98,47 @@ function bindLookFile(inputId,removeId,statusId,key){
 bindLookFile('fabricFile','fabricRemove','fabricStatus','fabricImage');
 bindLookFile('backgroundFile','backgroundRemove','backgroundStatus','backgroundImage');
 function setBodyStatus(message){if($('bodyStatus').textContent!==message)$('bodyStatus').textContent=message;}
+let handDetector=null,handLoading=false,handFailed=false;
+const gestureStatus=message=>{
+ if($('gestureStatus').textContent!==message)$('gestureStatus').textContent=message;
+};
+$('fingerTracking').onchange=()=>{
+ handFailed=false;state.body.arms=[];
+ gestureStatus($('fingerTracking').checked?'Show both shoulders and raise a hand.':'Finger tracking off. Arm tracking follows your wrists.');
+};
+async function loadHands(){
+ if(handLoading||handDetector||handFailed)return;
+ handLoading=true;
+ try{
+  const root='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+  const {HandLandmarker,FilesetResolver}=await import(root+'/vision_bundle.mjs');
+  const files=await FilesetResolver.forVisionTasks(root+'/wasm');
+  handDetector=await HandLandmarker.createFromOptions(files,{baseOptions:{
+   modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+   delegate:'CPU'},runningMode:'VIDEO',numHands:2});
+ }catch(error){handFailed=true;console.warn('Hand model unavailable',error);}
+ finally{handLoading=false;}
+}
+function detectGestures(now,marks,previous){
+ if(state.avatar==='portrait')return;
+ const fingers=$('fingerTracking').checked;
+ let hands=[];
+ if(fingers&&!handDetector&&!handFailed)loadHands();
+ if(fingers&&handDetector&&state.body.tracked){
+  try{hands=handDetector.detectForVideo(camera,now).landmarks;}
+  catch(error){handFailed=true;handDetector.close();handDetector=null;console.warn(error);}
+ }
+ const arms=gestureArms(marks,hands,canvas.width/canvas.height,state.body,previous);
+ state.body.arms=arms;
+ const count=arms.filter(a=>a.points.length).length;
+ if(fingers&&handFailed)gestureStatus('Finger tracking unavailable. Toggle it to retry. Arm tracking remains on.');
+ else if(fingers&&handLoading)gestureStatus('Loading hand model…');
+ else if(!arms.length)gestureStatus('Keep both shoulders in view and raise a hand.');
+ else gestureStatus(arms.length+' arms tracked'+(fingers?' · '+count+' hands with finger detail':''));
+}
 function resetBody(){
+ $('fingerTracking').disabled=!state.bodyEnabled;
+ gestureStatus(state.bodyEnabled?'Show your shoulders and raise a hand.':'Enable upper-body tracking to animate arms on Nova and Sol.');
  state.body=neutralBody();state.bodyBaseline=null;state.bodyLast=null;state.lastBodyDetection=0;$('centerBody').disabled=true;
  setBodyStatus(state.bodyEnabled?'Start the camera in Avatar mode to track shoulders.':'Upper-body tracking is off.');
 }
@@ -125,14 +167,16 @@ async function loadBodyDetector(){
  finally{state.bodyLoading=false;}
 }
 function detectBody(now){
- if(!state.bodyEnabled||!state.bodyDetector||state.view!=='avatar'||now-state.lastBodyDetection<125)return;
+ if(!state.bodyEnabled||!state.bodyDetector||state.view!=='avatar'||now-state.lastBodyDetection<80)return;
  state.lastBodyDetection=now;
  try {
   const result=state.bodyDetector.detectForVideo(camera,now);
   const pose=measureShoulders(result.landmarks?.[0],canvas.width/canvas.height);
   state.bodyLast=pose;$('centerBody').disabled=!pose;
   if(pose&&!state.bodyBaseline)state.bodyBaseline={...pose};
+  const previous=state.body.arms;
   state.body=smoothBody(state.body,bodyFromShoulders(pose,state.bodyBaseline));
+  detectGestures(now,result.landmarks?.[0],previous);
   setBodyStatus(pose?'Upper-body tracking active.':'Show both shoulders to the camera.');
  }catch(e){console.warn('Body tracking interrupted',e);state.body=neutralBody();state.bodyLast=null;$('centerBody').disabled=true;state.bodyDetector?.close();state.bodyDetector=null;setBodyStatus('Body tracking interrupted. Toggle tracking off and on to retry.');}
 }
@@ -141,11 +185,13 @@ function updatePitchControl(pitch){
  $('centerPose').disabled=pitch===null;
 }
 function resetPitch(){
+ neutralWidth=null;lastWidth=null;lean=0;
  state.neutralPitch=null;updatePitchControl(null);
  $('poseStatus').textContent='Look straight ahead once tracking starts, then center your head pose.';
 }
 $('centerPose').onclick=()=>{
  if(state.lastPitch===null)return;
+ neutralWidth=lastWidth;lean=0;
  state.neutralPitch=state.lastPitch;
  state.motion.pitch=0;
  $('poseStatus').textContent='Head pose centered. Try slowly nodding up and down.';
@@ -198,9 +244,12 @@ function detect(now){
  if(!state.detector||now-state.lastDetection<42)return;
  state.lastDetection=now;
  try{const result=state.detector.detectForVideo(camera,now);const marks=result.faceLandmarks?.[0];
- if(!marks){state.face=null;updatePitchControl(null);state.motion=smoothMotion(state.motion,neutralMotion());tracking('Looking for your face…');return;}
+ if(!marks){lean*=.7;state.face=null;updatePitchControl(null);state.motion=smoothMotion(state.motion,neutralMotion());tracking('Looking for your face…');return;}
  const aspect=canvas.width/canvas.height;
  const pitch=measurePitch(marks,aspect);
+ lastWidth=Math.hypot(marks[454].x-marks[234].x,(marks[454].y-marks[234].y)/aspect);
+ if(lastWidth>.04&&neutralWidth===null)neutralWidth=lastWidth;
+ lean+=.34*(portraitLean(lastWidth,neutralWidth)-lean);
  updatePitchControl(pitch);
  // First valid reading becomes the neutral pose; the button can recenter it.
  if(state.neutralPitch===null&&pitch!==null){
@@ -310,5 +359,5 @@ $('audioOut').onchange=async()=>{try{if(typeof monitor.setSinkId!=='function')th
 $('monitor').onchange=async()=>{monitor.muted=!$('monitor').checked;if($('monitor').checked){try{await monitor.play()}catch(e){$('monitor').checked=false;monitor.muted=true;$('micStatus').textContent='OUTPUT BLOCKED';}}else monitor.pause();};
 navigator.mediaDevices?.addEventListener?.('devicechange',()=>refreshOutputs().catch(()=>{}));
 navigator.mediaDevices?.enumerateDevices&&refreshOutputs().catch(()=>{});
-window.addEventListener('beforeunload',()=>{stopCamera();stopMic();state.look.fabricImage?.close();state.look.backgroundImage?.close();state.bodyDetector?.close();});
+window.addEventListener('beforeunload',()=>{stopCamera();stopMic();state.look.fabricImage?.close();state.look.backgroundImage?.close();state.bodyDetector?.close();handDetector?.close();});
 setPreset('natural');

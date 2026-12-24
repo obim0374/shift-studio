@@ -1,7 +1,7 @@
 // A deliberately stylized synthetic character renderer, not a face-replacement model.
 // Face graphics are drawn locally and independent of uploaded photos.
 import {OUTFITS,BACKGROUNDS,drawCover} from './avatar-look.mjs';
-import {neutralBody} from './body-motion.mjs';
+import {neutralBody,drawGestures} from './body-motion.mjs';
 export const AVATARS = {
   nova: {name:'Nova',bgA:'#202341',bgB:'#101322',glow:'#7772b2',skin:'#a7a8e8',shade:'#7772af',light:'#d4d5ff',hair:'#25264d',hairLight:'#414673',cloth:'#353b5d',trim:'#b9ffae',iris:'#444368'},
   sol: {name:'Sol',bgA:'#373025',bgB:'#17171c',glow:'#c18b50',skin:'#e5ac78',shade:'#b16d51',light:'#ffd8ad',hair:'#503630',hairLight:'#865742',cloth:'#484146',trim:'#ffdd91',iris:'#463a3a'}
@@ -121,6 +121,7 @@ export function drawAvatar(ctx, width, height, motion, avatarKey='nova', look={}
   // Small luminous accents make the design explicitly digital.
   ellipse(ctx,-82,22,3.3,3.3,a.trim);ellipse(ctx,82,22,3.3,3.3,a.trim);
   ctx.restore();ctx.restore();ctx.restore();
+  if(body.arms?.length)drawGestures(ctx,body.arms,a,top,look.outfit==='tee');
   // Disclosure is embedded in the rendered frames, including canvas captures.
   const fontSize=Math.max(12,Math.round(Math.min(width,height)*.022));
   ctx.setTransform(1,0,0,1,0,0);ctx.font='700 '+fontSize+'px system-ui';

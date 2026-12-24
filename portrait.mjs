@@ -12,6 +12,11 @@ export function portraitRig(image,marks){
  if(size<16||!Object.values(rig).flat().every(Number.isFinite)||[rig.left,rig.right,rig.lips].some(p=>p[2]<.02))throw Error('Choose a larger, front-facing portrait.');
  return rig;
 }
+export function portraitLean(width,baseline){
+ if(!(width>0&&baseline>0&&Number.isFinite(width)&&Number.isFinite(baseline)))return 0;
+ const delta=width/baseline-1;
+ return Math.sign(delta)*Math.min(.14,Math.max(0,Math.abs(delta)-.035)*.65);
+}
 const vertex='attribute vec2 pos; varying vec2 uv; void main(){gl_Position=vec4(pos,0.,1.);uv=pos*vec2(.5,-.5)+.5;}';
 const fragment=`
 precision highp float;
@@ -19,6 +24,7 @@ varying vec2 uv;
 uniform sampler2D photo;
 uniform vec4 frame,leftEye,rightEye,lips,pose,expression,smiles,body;
 uniform vec2 span,move,center;
+uniform float lean;
 vec2 rotate2(vec2 v,float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c)*v;}
 float zone(vec2 v){return 1.-smoothstep(.45,1.,length(v));}
 vec2 eyelid(vec2 p,vec4 eye,float blink){
@@ -32,6 +38,8 @@ vec2 eyelid(vec2 p,vec4 eye,float blink){
 }
 void main(){
  vec2 p=(uv-.5)*span+center;
+ // Taper perspective changes at the edges to keep the room steady.
+ p/=1.+lean*(1.-smoothstep(.68,1.3,length(p*vec2(1.,.79))));
  float torso=smoothstep(.38,1.05,p.y);
  vec2 b=p-vec2(0.,1.);
  b=rotate2(b-body.xy,-body.z);
@@ -91,13 +99,15 @@ export function preparePortrait(image,marks){
  set('frame',rig.frame);set('leftEye',rig.left);set('rightEye',rig.right);set('lips',rig.lips);
  return {
   close(){g.deleteTexture(texture);g.deleteBuffer(buffer);g.deleteProgram(program);g.getExtension('WEBGL_lose_context')?.loseContext();},
-  draw(ctx,m,b){
+  draw(ctx,m,b,lean=0){
    const {width:total,height:h}=ctx.canvas;
    const w=Math.min(total,Math.round(h*Math.max(.5,1/(rig.frame[2]*2.45))));
    if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;g.viewport(0,0,w,h);}
    const span=Math.min(2.45,1/rig.frame[3],h/w/rig.frame[2]);
    const half=[span*w/h/2,span/2];
    const center=half.map((v,i)=>Math.min((1-rig.frame[i])/rig.frame[i+2]-v,Math.max(v-rig.frame[i]/rig.frame[i+2],i ? .06 : 0)));
+   if(!locations.has('lean'))locations.set('lean',g.getUniformLocation(program,'lean'));
+   g.uniform1f(locations.get('lean'),lean);
    set('span',half.map(v=>v*2));set('center',center);
    set('move',[m.x*.13,m.y*.10]);set('pose',[m.roll*.62,m.yaw,m.pitch,m.jaw]);
    set('expression',[m.blinkL,m.blinkR,m.mouth,m.brow]);

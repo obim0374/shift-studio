@@ -45,6 +45,10 @@
   <button class="button secondary full center-pose" type="button" id="centerPose" disabled>Center head pose</button>
   <p class="hint" id="poseStatus" role="status" aria-live="polite">Look straight ahead once tracking starts, then center your head pose.</p>
   <label class="switchline"><input type="checkbox" id="bodyTracking"/> <span>Enable upper-body tracking</span></label>
+  <div id="gestureOptions">
+    <label class="switchline"><input type="checkbox" id="fingerTracking" disabled/> <span>Track individual fingers</span></label>
+    <p class="hint" id="gestureStatus" role="status">Enable upper-body tracking to animate arms on Nova and Sol.</p>
+  </div>
   <p class="hint" id="bodyStatus" role="status" aria-live="polite">Upper-body tracking is off.</p>
   <button class="button secondary full center-pose" type="button" id="centerBody" disabled>Center shoulders</button>
   <p class="hint">Clothing and background controls apply to Nova and Sol. Portrait mode keeps the original scene.</p>

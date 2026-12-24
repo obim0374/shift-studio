@@ -44,7 +44,7 @@ Run all tests with `node --test tests/*.test.mjs`. Browser webcam and actual vir
 ## Avatar expression, upper-body and appearance milestone
 
 - Face animation now separates jaw opening, lip closure, rounding, stretching, upper/lower lip movement, jaw shift and individual smile/frown corners. The synthetic face renderer moves the lower jaw and draws different lip shapes during speech; it does not reproduce a reference person's appearance.
-- In Avatar mode, enable **Upper-body tracking** to load an additional local MediaPipe pose model. Position the camera so both shoulders are visible, then click **Center shoulders** while sitting straight. Shoulder lean, tilt and relative spread drive the torso independently of the face. This is upper-body tracking, not arm, hand or full-body animation.
+- In Avatar mode, enable **Upper-body tracking** to load an additional local MediaPipe pose model. Position the camera so both shoulders are visible, then click **Center shoulders** while sitting straight. Shoulder lean, tilt and relative spread drive the torso independently of the face. Nova and Sol also support arm and hand gestures.
 - In **Avatar appearance**, choose a hoodie, T-shirt or jacket. An optional fabric swatch is cropped onto the clothing; this is not AI garment transfer or virtual try-on.
 - Choose a background preset or upload a room/landscape photo. Fabric and background images are decoded locally, limited to JPG/PNG/WebP under 8 MB and 4096 pixels per side, and never retained across browser sessions.
 - The extra model may reduce frame rate; turn upper-body tracking off if the camera lags. Models require internet access to load; the camera processing and image compositing run in the browser. The live avatar's permanent synthetic label is retained.
@@ -55,3 +55,8 @@ These are stylized two-dimensional effects driven by facial and shoulder geometr
 With permission to animate and share the likeness, select one front-facing portrait, check the face and click **Animate portrait**. Start the camera and center your pose. Tell participants before sharing the labeled output. Removing the image or withdrawing permission returns the portrait selection to Nova.
 
 The browser maps live expressions onto the source photo through WebGL. Hair, clothing and scenery come from the image. Gentle nods and small turns work best. This 2D effect approximates blinking and the inside of the mouth. Large movements can distort the background. It cannot reconstruct unseen angles or guarantee exact likeness. The studio does not save the photo to the repository.
+
+## Gesture test
+Select Nova or Sol, enable upper-body tracking and keep both shoulders in view. Raise your wrists, then enable **Track individual fingers** to load a separate hand model. Test an open palm, pointing, crossing wrists and lowering both hands. Missing finger detections fall back to rounded hands. When an elbow is hidden the renderer estimates its position. Turning off upper-body tracking stops gesture inference. Three simultaneous models may reduce frame rate.
+
+Animated portrait supports a limited forward/back lean effect based on visible face width. Click **Center head pose** while looking straight ahead at a comfortable distance. Turning sideways can also change measured width. The photo renderer cannot reconstruct hands or held objects.
